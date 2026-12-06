@@ -143,7 +143,7 @@ export function AdminDashboardClient() {
     modoCobro: 'POR_LOTE',
     precioBasePasaporteUsd: 5,
     precioSelloNorvenUsd: 25,
-    nombreSello: 'NORVEN-AGRO VE • Sello de Calidad Internacional',
+    nombreSello: 'CALIDAD INTERNACIONAL • CALIDAD AGROPASAPORTE-VE',
     mensajePasarela: 'Fase de Lanzamiento Innova Venezuela 2026 — Emisión Gratuita Habilitada',
   });
   const [kpis, setKpis] = useState({
@@ -160,7 +160,12 @@ export function AdminDashboardClient() {
   }>({ ok: false, promedio: null, fechaActualizacion: null });
 
   // Modales auxiliares
-  const [qrModal, setQrModal] = useState<{ open: boolean; codigoQr: string; nombre?: string }>({
+  const [qrModal, setQrModal] = useState<{
+    open: boolean;
+    codigoQr: string;
+    nombre?: string;
+    rubro?: 'CACAO' | 'CAFE';
+  }>({
     open: false,
     codigoQr: '',
   });
@@ -270,9 +275,10 @@ export function AdminDashboardClient() {
     observaciones: '',
   });
 
-  const loadAll = useCallback(async () => {
-    setLoading(true);
-    try {
+  const loadAll = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
+      try {
       const res = await fetch('/api/admin/overview');
       if (!res.ok) throw new Error('Error cargando panel SUPER_ADMIN');
       const data = await res.json();
@@ -312,7 +318,7 @@ export function AdminDashboardClient() {
       });
       if (!res.ok) throw new Error('No se pudo actualizar la empresa');
       showToast('Estado de certificación actualizado.', 'success');
-      await loadAll();
+      await loadAll(true);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Error actualizando', 'error');
     }
@@ -332,10 +338,12 @@ export function AdminDashboardClient() {
       });
       if (!res.ok) throw new Error('No se pudo actualizar el lote');
       showToast(
-        nextNorven ? 'Sello NORVEN-AGRO asignado al lote.' : 'Sello NORVEN-AGRO retirado.',
+        nextNorven
+          ? 'Sello CALIDAD AGROPASAPORTE-VE asignado al lote.'
+          : 'Sello CALIDAD AGROPASAPORTE-VE retirado.',
         'success'
       );
-      await loadAll();
+      await loadAll(true);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Error actualizando lote', 'error');
     }
@@ -428,8 +436,8 @@ export function AdminDashboardClient() {
         body: JSON.stringify({ resource: 'config', ...config }),
       });
       if (!res.ok) throw new Error('Error guardando configuración');
-      showToast('Configuración de Monetización y Sello NORVEN actualizada.', 'success');
-      await loadAll();
+      showToast('Configuración de Monetización y Calidad AGROPASAPORTE-VE actualizada.', 'success');
+      await loadAll(true);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Error', 'error');
     } finally {
@@ -526,7 +534,7 @@ export function AdminDashboardClient() {
             <ShieldCheck className="w-4 h-4" /> Ente Rector Institucional • SUPER_ADMIN
           </span>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white">
-            Consola Central CRUD &amp; Certificación NORVEN-AGRO
+            Consola Central CRUD &amp; Calidad AGROPASAPORTE-VE
           </h1>
         </div>
       </div>
@@ -536,7 +544,7 @@ export function AdminDashboardClient() {
         <KpiCard label="Usuarios" value={String(kpis.totalUsers)} />
         <KpiCard label="Empresas / Fincas" value={String(kpis.totalEmpresas)} />
         <KpiCard label="Lotes QR" value={String(kpis.totalLotes)} />
-        <KpiCard label="Sellos NORVEN" value={String(kpis.lotesNorven)} accent="emerald" />
+        <KpiCard label="Sellos Calidad" value={String(kpis.lotesNorven)} accent="emerald" />
         <KpiCard
           label="Ingresos Pagados"
           value={`$${kpis.ingresosPagadosUsd.toFixed(2)}`}
@@ -551,7 +559,7 @@ export function AdminDashboardClient() {
             { id: 'empresas', label: `Empresas (${empresas.length})`, icon: Building2 },
             { id: 'lotes', label: `Lotes QR (${lotes.length})`, icon: QrCode },
             { id: 'usuarios', label: `Usuarios (${users.length})`, icon: Users },
-            { id: 'monetizacion', label: 'Monetización & NORVEN', icon: Coins },
+            { id: 'monetizacion', label: 'Monetización & Calidad', icon: Coins },
             { id: 'emisiones', label: `Emisiones (${emisiones.length})`, icon: Receipt },
           ] as const
         ).map((item) => {
@@ -654,7 +662,7 @@ export function AdminDashboardClient() {
                     }`}
                   >
                     <BadgeCheck className="w-3.5 h-3.5" />
-                    {emp.selloNorven ? 'Sello NORVEN Activo' : 'Otorgar NORVEN'}
+                    {emp.selloNorven ? 'Calidad AGROPASAPORTE-VE' : 'Otorgar Sello Calidad'}
                   </button>
                 </div>
 
@@ -773,16 +781,21 @@ export function AdminDashboardClient() {
                       }`}
                     >
                       <BadgeCheck className="w-3.5 h-3.5" />
-                      {lote.certificadoNorven ? 'NORVEN Certificado' : 'Certificar NORVEN'}
+                      {lote.certificadoNorven ? 'Calidad AGROPASAPORTE-VE' : 'Certificar Calidad'}
                     </button>
                     <button
                       type="button"
                       onClick={() =>
-                        setQrModal({ open: true, codigoQr: lote.codigoQr, nombre: emp?.nombreComercial })
+                        setQrModal({
+                          open: true,
+                          codigoQr: lote.codigoQr,
+                          nombre: emp?.nombreComercial,
+                          rubro: lote.rubro,
+                        })
                       }
                       className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-500 text-stone-950 font-bold text-xs"
                     >
-                      <QrCode className="w-3.5 h-3.5" /> QR
+                      <QrCode className="w-3.5 h-3.5" /> QR Empaque
                     </button>
                     <a
                       href={`/p/${encodeURIComponent(lote.codigoQr)}`}
@@ -1006,7 +1019,7 @@ export function AdminDashboardClient() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold text-white">
-                  Motor de Monetización &amp; Sello Internacional NORVEN-AGRO
+                  Motor de Monetización &amp; Calidad Internacional AGROPASAPORTE-VE
                 </h2>
                 <p className="text-xs text-stone-400">
                   Activa o desactiva la monetización global cuando el sistema pase de lanzamiento gratuito a
@@ -1041,7 +1054,7 @@ export function AdminDashboardClient() {
                 >
                   <option value="POR_LOTE">Por Emisión de Lote</option>
                   <option value="SUSCRIPCION">Suscripción Mensual</option>
-                  <option value="HIBRIDO">Híbrido (Lote + Sello NORVEN)</option>
+                  <option value="HIBRIDO">Híbrido (Lote + Sello Calidad AGROPASAPORTE-VE)</option>
                 </select>
               </div>
 
@@ -1053,7 +1066,7 @@ export function AdminDashboardClient() {
                 onChange={(v) => setConfig({ ...config, precioBasePasaporteUsd: Number(v) || 0 })}
               />
               <Field
-                label="Tarifa Sello NORVEN-AGRO (USD)"
+                label="Tarifa Sello Calidad AGROPASAPORTE-VE (USD)"
                 type="number"
                 step="0.5"
                 value={String(config.precioSelloNorvenUsd)}
@@ -1139,7 +1152,7 @@ export function AdminDashboardClient() {
                     <p className="text-xs text-stone-400 leading-relaxed">{plan.descripcion}</p>
                     {plan.incluyeSelloNorven && (
                       <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-400">
-                        <BadgeCheck className="w-3.5 h-3.5" /> Incluye Sello NORVEN-AGRO
+                        <BadgeCheck className="w-3.5 h-3.5" /> Incluye Calidad AGROPASAPORTE-VE
                       </span>
                     )}
                   </div>
@@ -1420,7 +1433,16 @@ export function AdminDashboardClient() {
               <div className="sm:col-span-2">
                 <GpsMapPickerField
                   value={empresaForm.coordenadasGps}
-                  onChange={(coords) => setEmpresaForm({ ...empresaForm, coordenadasGps: coords })}
+                  onChange={(coords) => setEmpresaForm((prev) => ({ ...prev, coordenadasGps: coords }))}
+                  onGeoResolved={(geo) =>
+                    setEmpresaForm((prev) => ({
+                      ...prev,
+                      altitudMsnm:
+                        typeof geo.altitudMsnm === 'number' ? geo.altitudMsnm : prev.altitudMsnm,
+                      estado: geo.estado || prev.estado,
+                      municipio: geo.municipio || prev.municipio,
+                    }))
+                  }
                   defaultQueryHint={
                     empresaForm.municipio && empresaForm.estado
                       ? `${empresaForm.municipio}, ${empresaForm.estado}`
@@ -1463,7 +1485,7 @@ export function AdminDashboardClient() {
                   onChange={(e) => setEmpresaForm({ ...empresaForm, selloNorven: e.target.checked })}
                   className="accent-amber-500"
                 />
-                Sello Internacional NORVEN-AGRO
+                Sello CALIDAD INTERNACIONAL • CALIDAD AGROPASAPORTE-VE
               </label>
             </div>
             <ModalActions saving={saving} onCancel={() => setEmpresaModal({ open: false, id: null })} />
@@ -1586,7 +1608,7 @@ export function AdminDashboardClient() {
                 onChange={(e) => setLoteForm({ ...loteForm, certificadoNorven: e.target.checked })}
                 className="accent-emerald-500"
               />
-              Asignar Sello Internacional NORVEN-AGRO
+              Asignar Sello CALIDAD AGROPASAPORTE-VE
             </label>
             <ModalActions saving={saving} onCancel={() => setLoteModal({ open: false, id: null })} />
           </form>
@@ -1638,7 +1660,7 @@ export function AdminDashboardClient() {
                 >
                   <option value="POR_LOTE">Por Lote</option>
                   <option value="SUSCRIPCION_MENSUAL">Suscripción Mensual</option>
-                  <option value="CERTIFICACION_NORVEN">Certificación NORVEN</option>
+                  <option value="CERTIFICACION_NORVEN">Certificación Calidad AGROPASAPORTE-VE</option>
                 </select>
               </div>
             </div>
@@ -1655,7 +1677,7 @@ export function AdminDashboardClient() {
                   onChange={(e) => setPlanForm({ ...planForm, incluyeSelloNorven: e.target.checked })}
                   className="accent-emerald-500"
                 />
-                Incluye Sello NORVEN-AGRO
+                Incluye Sello CALIDAD AGROPASAPORTE-VE
               </label>
               <label className="inline-flex items-center gap-2 text-xs text-stone-200">
                 <input
@@ -1753,6 +1775,7 @@ export function AdminDashboardClient() {
         open={qrModal.open}
         codigoQr={qrModal.codigoQr}
         nombreComercial={qrModal.nombre}
+        rubro={qrModal.rubro}
         onClose={() => setQrModal({ open: false, codigoQr: '' })}
       />
 

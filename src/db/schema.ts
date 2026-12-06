@@ -84,7 +84,9 @@ export const configuracionSistema = sqliteTable('configuracion_sistema', {
   modoCobro: text('modo_cobro', { enum: ['POR_LOTE', 'SUSCRIPCION', 'HIBRIDO'] }).default('POR_LOTE').notNull(),
   precioBasePasaporteUsd: real('precio_base_pasaporte_usd').default(5.0).notNull(),
   precioSelloNorvenUsd: real('precio_sello_norven_usd').default(25.0).notNull(),
-  nombreSello: text('nombre_sello').default('NORVEN-AGRO VE • Sello de Calidad Internacional').notNull(),
+  nombreSello: text('nombre_sello')
+    .default('CALIDAD INTERNACIONAL • CALIDAD AGROPASAPORTE-VE')
+    .notNull(),
   mensajePasarela: text('mensaje_pasarela')
     .default('Fase de Lanzamiento Innova Venezuela 2026 — Emisión Gratuita Habilitada')
     .notNull(),

@@ -51,15 +51,20 @@ export default async function PasaporteDigitalPage({
   const { lote, empresa } = resultado[0];
   const isCacao = lote.rubro === 'CACAO';
 
-  const origenesRaw = await db
-    .select({
-      origen: loteOrigenes,
-      empresa: empresas,
-    })
-    .from(loteOrigenes)
-    .innerJoin(empresas, eq(loteOrigenes.empresaId, empresas.id))
-    .where(eq(loteOrigenes.loteId, lote.id))
-    .orderBy(asc(loteOrigenes.orden));
+  const [origenesRaw, config] = await Promise.all([
+    db
+      .select({
+        origen: loteOrigenes,
+        empresa: empresas,
+      })
+      .from(loteOrigenes)
+      .innerJoin(empresas, eq(loteOrigenes.empresaId, empresas.id))
+      .where(eq(loteOrigenes.loteId, lote.id))
+      .orderBy(asc(loteOrigenes.orden)),
+    db.query.configuracionSistema.findFirst({
+      where: eq(configuracionSistema.id, 'global'),
+    }),
+  ]);
 
   const origenes =
     origenesRaw.length > 0
@@ -86,11 +91,11 @@ export default async function PasaporteDigitalPage({
     'bg-orange-400',
   ];
 
-  const config = await db.query.configuracionSistema.findFirst({
-    where: eq(configuracionSistema.id, 'global'),
-  });
-
-  const hasNorvenSeal = empresa.selloNorven || lote.certificadoNorven;
+  const hasQualitySeal = empresa.selloNorven || lote.certificadoNorven;
+  const sealDisplayName =
+    config?.nombreSello && !/norven/i.test(config.nombreSello)
+      ? config.nombreSello
+      : 'CALIDAD INTERNACIONAL • CALIDAD AGROPASAPORTE-VE';
 
   const socialLinks = [
     { label: 'Sitio Web', value: empresa.sitioWeb, href: empresa.sitioWeb },
@@ -165,10 +170,10 @@ export default async function PasaporteDigitalPage({
               </span>
             </div>
 
-            {hasNorvenSeal && (
+            {hasQualitySeal && (
               <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-amber-400/20 border border-amber-400/50 text-amber-200 text-[11px] font-extrabold tracking-wide">
                 <BadgeCheck className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>{config?.nombreSello || 'NORVEN-AGRO VE • Sello de Calidad Internacional'}</span>
+                <span>{sealDisplayName}</span>
               </div>
             )}
           </div>

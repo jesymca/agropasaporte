@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import dynamic from 'next/dynamic';
-import { LocateFixed, Search, MapPin, Loader2, ChevronDown, ChevronUp } from 'lucide-react';
+import { LocateFixed, Search, MapPin, Loader2, ChevronDown, ChevronUp, Mountain } from 'lucide-react';
 import { useToast } from '@/components/ui/ToastProvider';
 import {
   DEFAULT_VE_COORDS,
@@ -19,24 +19,76 @@ const LeafletMapCore = dynamic(() => import('./LeafletMapCore'), {
   ),
 });
 
+export interface GeoResolvedData {
+  altitudMsnm?: number | null;
+  estado?: string | null;
+  municipio?: string | null;
+}
+
 interface GpsMapPickerFieldProps {
   value: string;
   onChange: (coords: string) => void;
+  onGeoResolved?: (geo: GeoResolvedData) => void;
   defaultQueryHint?: string;
 }
 
 export function GpsMapPickerField({
   value,
   onChange,
+  onGeoResolved,
   defaultQueryHint,
 }: GpsMapPickerFieldProps) {
   const { showToast } = useToast();
   const [mapOpen, setMapOpen] = useState(true);
   const [locating, setLocating] = useState(false);
   const [searching, setSearching] = useState(false);
+  const [resolvingGeo, setResolvingGeo] = useState(false);
+  const [accuracyMeters, setAccuracyMeters] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState(defaultQueryHint || '');
 
   const parsed = parseGpsCoordinates(value) || DEFAULT_VE_COORDS;
+
+  const lookupElevationAndPlace = useCallback(
+    async (lat: number, lng: number, silent = false) => {
+      if (!onGeoResolved) return;
+      setResolvingGeo(true);
+      try {
+        const res = await fetch(`/api/geo/lookup?lat=${lat}&lng=${lng}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data?.ok) {
+          onGeoResolved({
+            altitudMsnm: data.altitudMsnm,
+            estado: data.estado,
+            municipio: data.municipio,
+          });
+          if (!silent) {
+            const parts: string[] = [];
+            if (data.estado) parts.push(data.estado);
+            if (data.municipio) parts.push(data.municipio);
+            if (typeof data.altitudMsnm === 'number') parts.push(`${data.altitudMsnm} m.s.n.m.`);
+            if (parts.length > 0) {
+              showToast(`Autocompletado desde GPS: ${parts.join(' • ')}`, 'success');
+            }
+          }
+        }
+      } catch {
+        // Silencioso si no hay red externa
+      } finally {
+        setResolvingGeo(false);
+      }
+    },
+    [onGeoResolved, showToast]
+  );
+
+  const handlePointSelected = useCallback(
+    (lat: number, lng: number) => {
+      setAccuracyMeters(null);
+      onChange(formatGpsCoordinates(lat, lng));
+      lookupElevationAndPlace(lat, lng, false);
+    },
+    [onChange, lookupElevationAndPlace]
+  );
 
   const handleUseCurrentGps = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -47,11 +99,24 @@ export function GpsMapPickerField({
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const formatted = formatGpsCoordinates(pos.coords.latitude, pos.coords.longitude);
+        const { latitude, longitude, accuracy, altitude } = pos.coords;
+        const formatted = formatGpsCoordinates(latitude, longitude);
         onChange(formatted);
+        setAccuracyMeters(Number.isFinite(accuracy) ? Math.round(accuracy) : null);
         setMapOpen(true);
         setLocating(false);
-        showToast(`GPS detectado: ${formatted}`, 'success');
+
+        if (typeof altitude === 'number' && Number.isFinite(altitude) && onGeoResolved) {
+          onGeoResolved({ altitudMsnm: Math.max(0, Math.round(altitude)) });
+        }
+
+        const accMsg =
+          accuracy > 200
+            ? ` (precisión aproximada ±${Math.round(accuracy)}m; ajusta el pin sobre tu finca)`
+            : ` (±${Math.round(accuracy)}m)`;
+        showToast(`GPS detectado: ${formatted}${accMsg}`, 'info');
+
+        lookupElevationAndPlace(latitude, longitude, false);
       },
       (err) => {
         setLocating(false);
@@ -62,7 +127,7 @@ export function GpsMapPickerField({
           'warning'
         );
       },
-      { enableHighAccuracy: true, timeout: 9000 }
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 12000 }
     );
   };
 
@@ -88,9 +153,10 @@ export function GpsMapPickerField({
       }
       const lat = parseFloat(results[0].lat);
       const lng = parseFloat(results[0].lon);
+      setAccuracyMeters(null);
       onChange(formatGpsCoordinates(lat, lng));
       setMapOpen(true);
-      showToast('Mapa centrado. Arrastra o haz clic para afinar la ubicación de la finca.', 'info');
+      await lookupElevationAndPlace(lat, lng, false);
     } catch {
       showToast('No se pudo buscar la zona ahora; puedes mover el pin en el mapa.', 'warning');
     } finally {
@@ -103,7 +169,7 @@ export function GpsMapPickerField({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <label className="text-xs font-bold text-stone-200 flex items-center gap-1.5">
           <MapPin className="w-3.5 h-3.5 text-amber-400" />
-          Coordenadas GPS de la Finca (Satélite Esri + GPS)
+          Coordenadas GPS (autocalcula Altitud, Estado y Municipio)
         </label>
         <div className="flex flex-wrap gap-1.5">
           <button
@@ -130,13 +196,21 @@ export function GpsMapPickerField({
         </div>
       </div>
 
-      <input
-        type="text"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder="10.44320, -67.92140"
-        className="w-full rounded-xl bg-stone-900 border border-stone-700 px-3.5 py-2 text-xs sm:text-sm font-mono text-amber-200 placeholder:text-stone-500 focus:outline-none focus:ring-2 focus:ring-amber-500/50"
-      />
+      <div className="flex items-center gap-2">
+        <input
+          type="text"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="10.44320, -67.92140"
+          className="flex-1 rounded-xl bg-stone-900 border border-stone-700 px-3.5 py-2 text-xs sm:text-sm font-mono text-amber-200 placeholder:text-stone-500 focus:outline-none focus:ring-2 focus:ring-amber-500/50"
+        />
+        {resolvingGeo && (
+          <span className="inline-flex items-center gap-1 text-[11px] text-emerald-300 shrink-0">
+            <Mountain className="w-3.5 h-3.5 animate-pulse" />
+            Calculando...
+          </span>
+        )}
+      </div>
 
       {mapOpen && (
         <div className="space-y-2.5">
@@ -168,14 +242,17 @@ export function GpsMapPickerField({
           <LeafletMapCore
             lat={parsed.lat}
             lng={parsed.lng}
+            accuracyMeters={accuracyMeters}
             interactive={true}
             heightClass="h-56 sm:h-64"
-            onSelect={(lat, lng) => onChange(formatGpsCoordinates(lat, lng))}
+            onSelect={handlePointSelected}
           />
 
           <p className="text-[11px] text-stone-400">
-            Haz clic en cualquier punto de la vista satelital o arrastra el marcador para fijar la
-            ubicación exacta de tu hacienda.
+            Al hacer clic o mover el pin en el mapa satelital se calculan automáticamente{' '}
+            <strong>Altitud (m.s.n.m.)</strong>, <strong>Estado</strong> y{' '}
+            <strong>Municipio / Sector</strong>. En PC de escritorio el GPS por IP puede ser
+            aproximado; arrastra el pin para máxima precisión.
           </p>
         </div>
       )}

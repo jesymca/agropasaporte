@@ -24,7 +24,7 @@ Resumen compacto de módulos para referencia rápida (ahorro de tokens).
 - `/login` (`src/app/login/page.tsx`): Login dual (Google OAuth + Credenciales Super Admin con toggle de visibilidad de contraseña).
 - `/onboarding` (`src/app/onboarding/page.tsx`): Registro express de empresa/finca + subida de logo.
 - `/dashboard` (`src/app/dashboard/page.tsx`): Panel del productor (CRUD de lotes, generador/descarga QR, edición de empresa y perfil estratégico: correos, web, redes sociales).
-- `/dashboard/admin` (`src/app/dashboard/admin/page.tsx`): Panel `SUPER_ADMIN` 100% CRUD (Usuarios, Empresas, Lotes, Planes de Monetización, Emisiones/Pagos y Configuración Global del Sello NORVEN).
+- `/dashboard/admin` (`src/app/dashboard/admin/page.tsx`): Panel `SUPER_ADMIN` 100% CRUD (Usuarios, Empresas, Lotes, Planes de Monetización, Emisiones/Pagos y Configuración Global de Calidad Internacional AGROPASAPORTE-VE).
 - `/p/[codigoLote]` (`src/app/p/[codigoLote]/page.tsx`): Pasaporte Digital QR con Scroll-Driven Storytelling, contacto estratégico de la finca y sello de certificación.
 
 ## Componentes Clave

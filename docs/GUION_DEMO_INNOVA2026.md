@@ -5,7 +5,7 @@
    - Buscar el pasaporte de ejemplo `VE-CACAO-2026-001` o `VE-CAFE-2026-001` en el buscador rápido.
 2. **Productor & Perfil Estratégico (`/login` -> `/dashboard`):**
    - Iniciar sesión con Google (o acceder como productor demo), editar información estratégica (correos, página web, Instagram, WhatsApp, TikTok), crear un lote y descargar su código QR en alta resolución.
-3. **Ente Rector & Monetización NORVEN (`/dashboard/admin`):**
+3. **Ente Rector & Calidad AGROPASAPORTE-VE (`/dashboard/admin`):**
    - Ingresar como `SUPER_ADMIN` (`CIENCIA_TECNOLOGIA` / `CYT_01012023`, mostrando el botón de ojo en la contraseña).
    - Demostrar el CRUD completo de Usuarios, Empresas, Lotes, Planes de Monetización y Emisiones.
    - Activar la verificación oficial y el Sello de Calidad Internacional en un clic.

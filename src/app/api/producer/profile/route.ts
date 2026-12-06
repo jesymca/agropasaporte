@@ -21,15 +21,12 @@ export async function GET() {
   await ensureDatabaseReady();
   const userId = (session.user as { id?: string }).id!;
 
-  const user = await db.query.users.findFirst({
-    where: eq(users.id, userId),
-  });
-
-  const userEmpresas = await db
-    .select()
-    .from(empresas)
-    .where(eq(empresas.userId, userId))
-    .orderBy(desc(empresas.createdAt));
+  const [user, userEmpresas, config, planes] = await Promise.all([
+    db.query.users.findFirst({ where: eq(users.id, userId) }),
+    db.select().from(empresas).where(eq(empresas.userId, userId)).orderBy(desc(empresas.createdAt)),
+    db.query.configuracionSistema.findFirst({ where: eq(configuracionSistema.id, 'global') }),
+    db.select().from(planesMonetizacion).where(eq(planesMonetizacion.activo, true)),
+  ]);
 
   const empresaIds = userEmpresas.map((e) => e.id);
   const userLotes =
@@ -50,15 +47,6 @@ export async function GET() {
           .where(inArray(loteOrigenes.loteId, loteIds))
           .orderBy(asc(loteOrigenes.orden))
       : [];
-
-  const config = await db.query.configuracionSistema.findFirst({
-    where: eq(configuracionSistema.id, 'global'),
-  });
-
-  const planes = await db
-    .select()
-    .from(planesMonetizacion)
-    .where(eq(planesMonetizacion.activo, true));
 
   return NextResponse.json({
     user,

@@ -43,12 +43,14 @@ export default async function HomePage() {
         <div className="h-full bg-gradient-to-r from-[#FFCC00] via-[#003893] to-[#CF142B] scroll-progress-bar" />
       </div>
 
-      {/* Iluminación ambiental Tricolor Venezolano (Amarillo, Azul y Rojo) para identidad nacional sin perder contraste */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
-        <div className="absolute -top-28 left-1/4 w-[420px] sm:w-[620px] h-[340px] rounded-full bg-[#FFCC00]/16 blur-[130px]" />
-        <div className="absolute top-36 left-1/2 -translate-x-1/2 w-[500px] sm:w-[760px] h-[380px] rounded-full bg-[#003893]/26 blur-[140px]" />
-        <div className="absolute top-64 right-1/5 w-[420px] sm:w-[600px] h-[340px] rounded-full bg-[#CF142B]/16 blur-[130px]" />
-      </div>
+      {/* Iluminación ambiental Tricolor Venezolano (CSS radial-gradient ligero, sin lag de blur en GPU) */}
+      <div
+        className="pointer-events-none fixed inset-0 z-0"
+        style={{
+          background:
+            'radial-gradient(620px 360px at 22% 8%, rgba(255,204,0,0.16), transparent 70%), radial-gradient(760px 420px at 50% 22%, rgba(0,56,147,0.24), transparent 72%), radial-gradient(620px 360px at 78% 14%, rgba(207,20,43,0.16), transparent 70%)',
+        }}
+      />
 
       <Navbar />
 
@@ -91,8 +93,8 @@ export default async function HomePage() {
             </h1>
             <p className="text-sm sm:text-lg text-stone-300 leading-relaxed max-w-2xl mx-auto">
               Pasaportes digitales verificables por QR para el <strong>Cacao Fino de Aroma</strong> y{' '}
-              <strong>Café de Especialidad</strong> de Venezuela. Diseñado para evolucionar hacia un{' '}
-              <strong>Sello de Calidad Internacional tipo NORVEN</strong>.
+              <strong>Café de Especialidad</strong> de Venezuela. Respaldado por el sello{' '}
+              <strong>CALIDAD INTERNACIONAL • CALIDAD AGROPASAPORTE-VE</strong>.
             </p>
           </div>
 
@@ -147,7 +149,7 @@ export default async function HomePage() {
               <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
                 <Award className="w-6 h-6" />
               </div>
-              <h2 className="text-lg font-bold text-white">Estándar Internacional NORVEN-AGRO</h2>
+              <h2 className="text-lg font-bold text-white">Estándar Internacional AGROPASAPORTE-VE</h2>
               <p className="text-sm text-stone-400 leading-relaxed">
                 Arquitectura preparada para certificación institucional, planes de monetización autosustentable
                 y validación oficial de calidad exportable venezolana.
@@ -211,7 +213,7 @@ export default async function HomePage() {
                     {(empresa.selloNorven || lote.certificadoNorven) && (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
                         <ShieldCheck className="w-3 h-3" />
-                        NORVEN-AGRO
+                        CALIDAD AGROPASAPORTE-VE
                       </span>
                     )}
                   </div>

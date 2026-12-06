@@ -1,20 +1,30 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Download, ExternalLink, X, Copy } from 'lucide-react';
+import { Download, ExternalLink, X, Copy, Sparkles, Layers } from 'lucide-react';
 import { useToast } from '@/components/ui/ToastProvider';
+
+type QrDesignMode = 'dark-label' | 'light-label' | 'transparent';
 
 interface QrCodeModalProps {
   open: boolean;
   codigoQr: string;
   nombreComercial?: string;
+  rubro?: 'CACAO' | 'CAFE';
   onClose: () => void;
 }
 
-export function QrCodeModal({ open, codigoQr, nombreComercial, onClose }: QrCodeModalProps) {
+export function QrCodeModal({
+  open,
+  codigoQr,
+  nombreComercial,
+  rubro,
+  onClose,
+}: QrCodeModalProps) {
   const { showToast } = useToast();
   const svgContainerRef = useRef<HTMLDivElement>(null);
+  const [designMode, setDesignMode] = useState<QrDesignMode>('dark-label');
 
   if (!open) return null;
 
@@ -42,13 +52,13 @@ export function QrCodeModal({ open, codigoQr, nombreComercial, onClose }: QrCode
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `QR-${codigoQr}.svg`;
+    a.download = `QR-${codigoQr}-${designMode}.svg`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast(`Código QR ${codigoQr}.svg descargado`, 'success');
+    showToast(`Vector QR ${codigoQr}.svg descargado para imprenta/diseño`, 'success');
   };
 
-  const handleDownloadPng = () => {
+  const handleDownloadDesignPng = () => {
     const svg = svgContainerRef.current?.querySelector('svg');
     if (!svg) return;
     const serializer = new XMLSerializer();
@@ -56,23 +66,96 @@ export function QrCodeModal({ open, codigoQr, nombreComercial, onClose }: QrCode
     const img = new Image();
     const svgBlob = new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
     const url = URL.createObjectURL(svgBlob);
+
     img.onload = () => {
       const canvas = document.createElement('canvas');
-      canvas.width = 1024;
-      canvas.height = 1024;
       const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, 64, 64, 896, 896);
-        const pngUrl = canvas.toDataURL('image/png');
-        const a = document.createElement('a');
-        a.href = pngUrl;
-        a.download = `QR-${codigoQr}.png`;
-        a.click();
-        showToast(`Código QR ${codigoQr}.png (1024x1024) descargado`, 'success');
+      if (!ctx) {
+        URL.revokeObjectURL(url);
+        return;
       }
+
+      if (designMode === 'transparent') {
+        // QR puro sin fondo (ideal para diseñadores de bolsas de café / cacao)
+        canvas.width = 1200;
+        canvas.height = 1200;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 60, 60, 1080, 1080);
+      } else {
+        // Etiqueta lista para empaque de Café / Cacao (1200 x 1540 px a 300 DPI aprox.)
+        const isDark = designMode === 'dark-label';
+        canvas.width = 1200;
+        canvas.height = 1540;
+
+        // Fondo de etiqueta
+        ctx.fillStyle = isDark ? '#120c09' : '#faf7f2';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Cinta superior Tricolor Venezolano
+        ctx.fillStyle = '#FFCC00';
+        ctx.fillRect(0, 0, 400, 22);
+        ctx.fillStyle = '#003893';
+        ctx.fillRect(400, 0, 400, 22);
+        ctx.fillStyle = '#CF142B';
+        ctx.fillRect(800, 0, 400, 22);
+
+        // Borde elegante
+        ctx.strokeStyle = isDark ? '#d97706' : '#92400e';
+        ctx.lineWidth = 8;
+        ctx.strokeRect(36, 56, 1128, 1448);
+
+        // Encabezado
+        ctx.textAlign = 'center';
+        ctx.fillStyle = isDark ? '#fbbf24' : '#92400e';
+        ctx.font = 'bold 34px sans-serif';
+        ctx.fillText('AGROPASAPORTE-VE • ORIGEN CERTIFICADO', 600, 138);
+
+        ctx.fillStyle = isDark ? '#ffffff' : '#1c1917';
+        ctx.font = '900 48px sans-serif';
+        const title = (nombreComercial || 'PRODUCTOR VENEZOLANO').slice(0, 32).toUpperCase();
+        ctx.fillText(title, 600, 206);
+
+        ctx.fillStyle = isDark ? '#a8a29e' : '#57534e';
+        ctx.font = 'bold 28px sans-serif';
+        const rubroLabel =
+          rubro === 'CAFE'
+            ? 'CAFÉ DE ESPECIALIDAD • TRAZABILIDAD DEL GRANO A LA TAZA'
+            : rubro === 'CACAO'
+              ? 'CACAO FINO DE AROMA • TRAZABILIDAD DEL GRANO A LA TAZA'
+              : 'TRAZABILIDAD DIGITAL • DEL GRANO A LA TAZA';
+        ctx.fillText(rubroLabel, 600, 256);
+
+        // Contenedor blanco del QR para escaneo infalible
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(180, 310, 840, 840);
+        ctx.drawImage(img, 210, 340, 780, 780);
+
+        // Código de lote
+        ctx.fillStyle = isDark ? '#fbbf24' : '#78350f';
+        ctx.font = 'bold 44px monospace';
+        ctx.fillText(codigoQr, 600, 1235);
+
+        // Pie de etiqueta
+        ctx.fillStyle = isDark ? '#e7e5e4' : '#292524';
+        ctx.font = 'bold 30px sans-serif';
+        ctx.fillText('ESCANEA PARA VERIFICAR EL ORIGEN', 600, 1320);
+
+        ctx.fillStyle = isDark ? '#34d399' : '#047857';
+        ctx.font = 'bold 26px sans-serif';
+        ctx.fillText('CALIDAD INTERNACIONAL • CALIDAD AGROPASAPORTE-VE', 600, 1380);
+
+        ctx.fillStyle = isDark ? '#78716c' : '#78716c';
+        ctx.font = '22px sans-serif';
+        ctx.fillText(passportUrl, 600, 1445);
+      }
+
+      const pngUrl = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = pngUrl;
+      a.download = `EMPAQUE-QR-${codigoQr}-${designMode}.png`;
+      a.click();
       URL.revokeObjectURL(url);
+      showToast(`Imagen QR (${designMode}) descargada en alta resolución`, 'success');
     };
     img.src = url;
   };
@@ -83,11 +166,12 @@ export function QrCodeModal({ open, codigoQr, nombreComercial, onClose }: QrCode
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-md rounded-3xl border border-amber-500/30 bg-stone-900 p-6 shadow-2xl space-y-5">
+      <div className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-3xl border border-amber-500/30 bg-stone-900 p-6 shadow-2xl space-y-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-bold uppercase tracking-widest text-amber-400">
-              Pasaporte Digital QR
+            <p className="text-xs font-bold uppercase tracking-widest text-amber-400 flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5" />
+              Generador QR para Empaques de Café y Cacao
             </p>
             <h3 className="text-lg font-extrabold text-white truncate">{codigoQr}</h3>
             {nombreComercial && <p className="text-xs text-stone-400 truncate">{nombreComercial}</p>}
@@ -102,23 +186,113 @@ export function QrCodeModal({ open, codigoQr, nombreComercial, onClose }: QrCode
           </button>
         </div>
 
-        <div
-          ref={svgContainerRef}
-          className="mx-auto w-fit rounded-3xl bg-white p-5 shadow-xl border-4 border-amber-500/20"
-        >
-          <QRCodeSVG value={passportUrl} size={220} level="H" includeMargin />
+        {/* Selector de Estilo de Arte para Empaque */}
+        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-stone-950 border border-stone-800">
+          {(
+            [
+              { id: 'dark-label', label: 'Etiqueta Oscura' },
+              { id: 'light-label', label: 'Etiqueta Kraft' },
+              { id: 'transparent', label: 'QR Transparente' },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setDesignMode(item.id)}
+              className={`py-2 px-2 rounded-xl text-[11px] font-bold transition ${
+                designMode === item.id
+                  ? 'bg-amber-500 text-stone-950 shadow'
+                  : 'text-stone-400 hover:text-white'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
 
-        <p className="text-center text-xs text-stone-400 break-all px-2">{passportUrl}</p>
+        {/* Vista Previa del Arte / Etiqueta */}
+        <div
+          className={`mx-auto w-full max-w-[290px] rounded-2xl p-4 text-center space-y-3 border transition ${
+            designMode === 'dark-label'
+              ? 'bg-[#120c09] border-amber-500/40 text-white'
+              : designMode === 'light-label'
+                ? 'bg-[#faf7f2] border-amber-700/40 text-stone-900'
+                : 'bg-[repeating-conic-gradient(#292524_0%_25%,#1c1917_0%_50%)] bg-[length:16px_16px] border-stone-700 text-white'
+          }`}
+        >
+          {designMode !== 'transparent' && (
+            <>
+              <div className="h-1.5 w-full rounded-full overflow-hidden flex">
+                <div className="flex-1 bg-[#FFCC00]" />
+                <div className="flex-1 bg-[#003893]" />
+                <div className="flex-1 bg-[#CF142B]" />
+              </div>
+              <div className="space-y-0.5">
+                <p
+                  className={`text-[9px] font-extrabold tracking-widest uppercase ${
+                    designMode === 'dark-label' ? 'text-amber-400' : 'text-amber-800'
+                  }`}
+                >
+                  AGROPASAPORTE-VE • ORIGEN CERTIFICADO
+                </p>
+                <p className="text-xs font-black truncate">
+                  {(nombreComercial || 'PRODUCTOR VENEZOLANO').toUpperCase()}
+                </p>
+              </div>
+            </>
+          )}
+
+          <div
+            ref={svgContainerRef}
+            className={`mx-auto w-fit rounded-xl p-2.5 ${
+              designMode === 'transparent' ? 'bg-transparent' : 'bg-white shadow'
+            }`}
+          >
+            <QRCodeSVG
+              value={passportUrl}
+              size={190}
+              level="H"
+              includeMargin={designMode !== 'transparent'}
+              bgColor={designMode === 'transparent' ? 'transparent' : '#ffffff'}
+              fgColor={designMode === 'transparent' ? '#ffffff' : '#0c0806'}
+            />
+          </div>
+
+          {designMode !== 'transparent' ? (
+            <div className="space-y-0.5">
+              <p
+                className={`text-xs font-mono font-bold ${
+                  designMode === 'dark-label' ? 'text-amber-300' : 'text-amber-900'
+                }`}
+              >
+                {codigoQr}
+              </p>
+              <p
+                className={`text-[9px] font-bold ${
+                  designMode === 'dark-label' ? 'text-emerald-400' : 'text-emerald-700'
+                }`}
+              >
+                CALIDAD INTERNACIONAL • CALIDAD AGROPASAPORTE-VE
+              </p>
+            </div>
+          ) : (
+            <p className="text-[10px] text-stone-300 flex items-center justify-center gap-1">
+              <Layers className="w-3 h-3 text-amber-400" />
+              Fondo transparente listo para diseño de empaques
+            </p>
+          )}
+        </div>
+
+        <p className="text-center text-[11px] text-stone-400 break-all px-2">{passportUrl}</p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <button
             type="button"
-            onClick={handleDownloadPng}
-            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs transition"
+            onClick={handleDownloadDesignPng}
+            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-extrabold text-xs transition"
           >
             <Download className="w-4 h-4" />
-            Descargar PNG HD
+            Descargar Arte PNG HD
           </button>
           <button
             type="button"
@@ -126,7 +300,7 @@ export function QrCodeModal({ open, codigoQr, nombreComercial, onClose }: QrCode
             className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-100 font-semibold text-xs border border-stone-700 transition"
           >
             <Download className="w-4 h-4" />
-            Descargar SVG
+            Descargar Vector SVG
           </button>
           <button
             type="button"

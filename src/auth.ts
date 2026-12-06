@@ -109,7 +109,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         token.id = user.id;
         token.role = (user as { role?: string }).role || 'PRODUCER';
       }
-      if (token.email && token.role !== 'SUPER_ADMIN') {
+      // Solo consultar Turso si aún falta el ID en el JWT (evita consultas redundantes en cada request)
+      if (!token.id && token.email && token.role !== 'SUPER_ADMIN') {
         await ensureDatabaseReady();
         const dbUser = await db.query.users.findFirst({
           where: eq(users.email, token.email),
