@@ -1,0 +1,209 @@
+import React from 'react';
+import Link from 'next/link';
+import { Navbar } from '@/components/Navbar';
+import { InstitutionalFooter } from '@/components/InstitutionalFooter';
+import { PassportSearchBox } from '@/components/PassportSearchBox';
+import { MazorcaCacaoSVG, GranoCafeSVG } from '@/components/BotanicalVectors';
+import { db } from '@/db';
+import { ensureDatabaseReady } from '@/db/bootstrap';
+import { lotes, empresas } from '@/db/schema';
+import { eq, desc } from 'drizzle-orm';
+import {
+  ShieldCheck,
+  Sparkles,
+  Award,
+  QrCode,
+  ArrowRight,
+  Mountain,
+  Globe,
+  Sprout,
+} from 'lucide-react';
+
+export const dynamic = 'force-dynamic';
+
+export default async function HomePage() {
+  await ensureDatabaseReady();
+
+  const recientes = await db
+    .select({
+      lote: lotes,
+      empresa: empresas,
+    })
+    .from(lotes)
+    .innerJoin(empresas, eq(lotes.empresaId, empresas.id))
+    .orderBy(desc(lotes.createdAt))
+    .limit(4);
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#0c0806] text-stone-100 relative overflow-x-hidden">
+      {/* Barra superior de progreso Scroll-Driven */}
+      <div className="fixed top-0 left-0 right-0 h-1 z-50 bg-stone-900/70">
+        <div className="h-full bg-gradient-to-r from-amber-500 via-yellow-400 to-emerald-400 scroll-progress-bar" />
+      </div>
+
+      <Navbar />
+
+      {/* Elementos botánicos decorativos en bordes exteriores sin superponer texto */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0 hidden xl:block opacity-25">
+        <div className="absolute top-28 -left-10 scroll-botanical-cacao">
+          <MazorcaCacaoSVG className="w-40 h-52" />
+        </div>
+        <div className="absolute top-1/2 -right-8 scroll-botanical-coffee">
+          <GranoCafeSVG className="w-28 h-36" />
+        </div>
+      </div>
+
+      <main className="relative z-10 flex-1">
+        {/* HERO */}
+        <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 sm:pt-16 pb-14 text-center space-y-8">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-bold tracking-wide">
+            <Sparkles className="w-4 h-4" />
+            INNOVA VENEZUELA 2026 • AGROTECH &amp; SOBERANÍA EXPORTABLE
+          </div>
+
+          <div className="flex justify-center">
+            <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-white p-2.5 shadow-[0_0_50px_-10px_rgba(245,158,11,0.45)] ring-4 ring-amber-500/20 flex items-center justify-center">
+              <img src="/img/logo.png" alt="Logo AgroPasaporte VE" className="w-full h-full object-contain" />
+            </div>
+          </div>
+
+          <div className="space-y-4 max-w-3xl mx-auto">
+            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-tight">
+              Trazabilidad Digital{' '}
+              <span className="bg-gradient-to-r from-amber-300 via-yellow-200 to-emerald-300 bg-clip-text text-transparent">
+                Del Grano a la Taza
+              </span>
+            </h1>
+            <p className="text-sm sm:text-lg text-stone-300 leading-relaxed max-w-2xl mx-auto">
+              Pasaportes digitales verificables por QR para el <strong>Cacao Fino de Aroma</strong> y{' '}
+              <strong>Café de Especialidad</strong> de Venezuela. Diseñado para evolucionar hacia un{' '}
+              <strong>Sello de Calidad Internacional tipo NORVEN</strong>.
+            </p>
+          </div>
+
+          <PassportSearchBox />
+
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+            <Link
+              href="/login"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-stone-950 font-extrabold text-sm shadow-lg shadow-amber-500/25 transition"
+            >
+              Registrar Finca / Emitir Pasaporte
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link
+              href="/p/VE-CACAO-2026-001"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-stone-900 hover:bg-stone-800 border border-stone-700 text-stone-100 font-semibold text-sm transition"
+            >
+              <QrCode className="w-4 h-4 text-amber-400" />
+              Ver Experiencia QR en Vivo
+            </Link>
+          </div>
+        </section>
+
+        {/* PILARES SCROLL-DRIVEN */}
+        <section className="max-w-6xl mx-auto px-4 sm:px-6 py-10">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div className="scroll-reveal-card rounded-3xl p-6 bg-stone-900/85 border border-stone-800 space-y-3">
+              <div className="w-11 h-11 rounded-2xl bg-amber-500/15 text-amber-400 flex items-center justify-center">
+                <QrCode className="w-6 h-6" />
+              </div>
+              <h2 className="text-lg font-bold text-white">Pasaporte QR Sensorial</h2>
+              <p className="text-sm text-stone-400 leading-relaxed">
+                Cada empaque lleva un código QR único que despliega la historia del terroir, altitud,
+                fermentación, curva de secado y puntaje de cata con animaciones sincronizadas al scroll.
+              </p>
+            </div>
+
+            <div className="scroll-reveal-card rounded-3xl p-6 bg-stone-900/85 border border-stone-800 space-y-3">
+              <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
+                <Award className="w-6 h-6" />
+              </div>
+              <h2 className="text-lg font-bold text-white">Estándar Internacional NORVEN-AGRO</h2>
+              <p className="text-sm text-stone-400 leading-relaxed">
+                Arquitectura preparada para certificación institucional, planes de monetización autosustentable
+                y validación oficial de calidad exportable venezolana.
+              </p>
+            </div>
+
+            <div className="scroll-reveal-card rounded-3xl p-6 bg-stone-900/85 border border-stone-800 space-y-3">
+              <div className="w-11 h-11 rounded-2xl bg-yellow-500/15 text-yellow-400 flex items-center justify-center">
+                <Globe className="w-6 h-6" />
+              </div>
+              <h2 className="text-lg font-bold text-white">Conexión Directa al Productor</h2>
+              <p className="text-sm text-stone-400 leading-relaxed">
+                Cada productor gestiona su identidad, correos comerciales, página web y redes sociales para
+                conectar directamente con compradores y tostadores internacionales.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* LOTES CERTIFICADOS RECIENTES */}
+        <section className="max-w-6xl mx-auto px-4 sm:px-6 py-10 pb-16 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest text-amber-400">
+                Catálogo Verificado
+              </p>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-white">
+                Pasaportes Digitales Recientes
+              </h2>
+            </div>
+            <p className="text-xs text-stone-400">
+              Haz clic en cualquier lote para explorar su pasaporte completo
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {recientes.map(({ lote, empresa }) => (
+              <Link
+                key={lote.id}
+                href={`/p/${encodeURIComponent(lote.codigoQr)}`}
+                className="group rounded-3xl p-5 bg-stone-900/85 hover:bg-stone-900 border border-stone-800 hover:border-amber-500/50 transition flex flex-col sm:flex-row items-start sm:items-center gap-4"
+              >
+                <div className="w-16 h-16 rounded-2xl bg-white p-1.5 flex items-center justify-center shrink-0 overflow-hidden">
+                  {empresa.logoUrl ? (
+                    <img
+                      src={empresa.logoUrl}
+                      alt={empresa.nombreComercial}
+                      className="w-full h-full object-contain"
+                    />
+                  ) : (
+                    <Sprout className="w-8 h-8 text-amber-700" />
+                  )}
+                </div>
+
+                <div className="flex-1 min-w-0 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                      {lote.rubro}
+                    </span>
+                    <span className="text-xs font-mono text-stone-400">{lote.codigoQr}</span>
+                    {(empresa.selloNorven || lote.certificadoNorven) && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                        <ShieldCheck className="w-3 h-3" />
+                        NORVEN-AGRO
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="text-base font-bold text-white group-hover:text-amber-300 transition truncate">
+                    {empresa.nombreComercial} — {lote.variedad}
+                  </h3>
+                  <p className="text-xs text-stone-400 flex items-center gap-1.5 truncate">
+                    <Mountain className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    {empresa.municipio}, {empresa.estado} • {empresa.altitudMsnm} m.s.n.m.
+                  </p>
+                </div>
+
+                <ArrowRight className="w-5 h-5 text-stone-500 group-hover:text-amber-400 transition shrink-0 self-end sm:self-center" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      </main>
+
+      <InstitutionalFooter />
+    </div>
+  );
+}
