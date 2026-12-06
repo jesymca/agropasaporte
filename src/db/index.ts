@@ -9,7 +9,9 @@ const isPlaceholderUrl =
   rawUrl.includes('ejemplo') ||
   rawUrl.includes('placeholder');
 
-const databaseUrl = isPlaceholderUrl ? 'file:./local.db' : rawUrl;
+const isVercel = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+const fallbackDbUrl = isVercel ? 'file:/tmp/agropasaporte.db' : 'file:./local.db';
+const databaseUrl = isPlaceholderUrl ? fallbackDbUrl : rawUrl;
 
 export const libsqlClient = createClient({
   url: databaseUrl,
