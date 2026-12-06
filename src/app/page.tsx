@@ -5,6 +5,7 @@ import { InstitutionalFooter } from '@/components/InstitutionalFooter';
 import { PassportSearchBox } from '@/components/PassportSearchBox';
 import { AppleBotanicalShowcase } from '@/components/AppleBotanicalShowcase';
 import { MazorcaCacaoSVG, GranoCafeSVG } from '@/components/BotanicalVectors';
+import { VenezuelanFlagBadge, VenezuelanTricolorDivider } from '@/components/VenezuelanIdentity';
 import { db } from '@/db';
 import { ensureDatabaseReady } from '@/db/bootstrap';
 import { lotes, empresas } from '@/db/schema';
@@ -36,10 +37,17 @@ export default async function HomePage() {
     .limit(4);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#0c0806] text-stone-100 relative overflow-x-clip">
-      {/* Barra superior de progreso Scroll-Driven */}
-      <div className="fixed top-0 left-0 right-0 h-1 z-50 bg-stone-900/70">
-        <div className="h-full bg-gradient-to-r from-amber-500 via-yellow-400 to-emerald-400 scroll-progress-bar" />
+    <div className="min-h-screen flex flex-col bg-[#120d0a] text-stone-100 relative overflow-x-clip">
+      {/* Barra superior de progreso Scroll-Driven con el Tricolor Venezolano */}
+      <div className="fixed top-0 left-0 right-0 h-1.5 z-50 bg-stone-900/70">
+        <div className="h-full bg-gradient-to-r from-[#FFCC00] via-[#003893] to-[#CF142B] scroll-progress-bar" />
+      </div>
+
+      {/* Iluminación ambiental Tricolor Venezolano (Amarillo, Azul y Rojo) para identidad nacional sin perder contraste */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
+        <div className="absolute -top-28 left-1/4 w-[420px] sm:w-[620px] h-[340px] rounded-full bg-[#FFCC00]/16 blur-[130px]" />
+        <div className="absolute top-36 left-1/2 -translate-x-1/2 w-[500px] sm:w-[760px] h-[380px] rounded-full bg-[#003893]/26 blur-[140px]" />
+        <div className="absolute top-64 right-1/5 w-[420px] sm:w-[600px] h-[340px] rounded-full bg-[#CF142B]/16 blur-[130px]" />
       </div>
 
       <Navbar />
@@ -56,10 +64,16 @@ export default async function HomePage() {
 
       <main className="relative z-10 flex-1">
         {/* HERO */}
-        <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 sm:pt-16 pb-14 text-center space-y-8">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-bold tracking-wide">
-            <Sparkles className="w-4 h-4" />
-            INNOVA VENEZUELA 2026 • AGROTECH &amp; SOBERANÍA EXPORTABLE
+        <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-10 sm:pt-14 pb-12 text-center space-y-7">
+          {/* Cinta superior del Tricolor Nacional con 8 estrellas */}
+          <div className="flex flex-col items-center gap-3">
+            <div className="inline-flex items-center gap-3 px-4 py-2 rounded-full bg-stone-900/85 border border-amber-400/35 shadow-lg backdrop-blur-md">
+              <VenezuelanFlagBadge className="w-9 h-6" />
+              <span className="text-[11px] sm:text-xs font-extrabold tracking-wide text-amber-200 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-[#FFCC00] shrink-0" />
+                INNOVA VENEZUELA 2026 • ORGULLO AGROTECH NACIONAL
+              </span>
+            </div>
           </div>
 
           <div className="flex justify-center">
@@ -108,6 +122,9 @@ export default async function HomePage() {
             </a>
           </div>
         </section>
+
+        {/* SEPARADOR TRICOLOR 8 ESTRELLAS */}
+        <VenezuelanTricolorDivider />
 
         {/* ESCENARIO APPLE-STYLE SCROLL-DRIVEN (MAZORCA DE CACAO Y RAMITA DE CAFÉ) */}
         <AppleBotanicalShowcase />

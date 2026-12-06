@@ -21,6 +21,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { LogoUploader } from '@/components/LogoUploader';
 import { QrCodeModal } from '@/components/QrCodeModal';
 import { LoteOrigenesSelector, type OrigenRow } from '@/components/LoteOrigenesSelector';
+import { GpsMapPickerField } from '@/components/GpsMapPickerField';
 
 interface UserProfile {
   id: string;
@@ -879,12 +880,17 @@ export function ProducerDashboardClient({ initialTab = 'lotes' }: { initialTab?:
                   value={String(empresaForm.altitudMsnm)}
                   onChange={(v) => setEmpresaForm({ ...empresaForm, altitudMsnm: Number(v) || 0 })}
                 />
-                <InputField
-                  label="Coordenadas GPS"
-                  value={empresaForm.coordenadasGps}
-                  onChange={(v) => setEmpresaForm({ ...empresaForm, coordenadasGps: v })}
-                  placeholder="10.4432° N, 67.9214° W"
-                />
+                <div className="sm:col-span-2">
+                  <GpsMapPickerField
+                    value={empresaForm.coordenadasGps}
+                    onChange={(coords) => setEmpresaForm({ ...empresaForm, coordenadasGps: coords })}
+                    defaultQueryHint={
+                      empresaForm.municipio && empresaForm.estado
+                        ? `${empresaForm.municipio}, ${empresaForm.estado}`
+                        : ''
+                    }
+                  />
+                </div>
                 <InputField
                   label="Correo de Contacto"
                   type="email"

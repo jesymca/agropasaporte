@@ -24,6 +24,8 @@ import {
 } from 'lucide-react';
 import { MazorcaCacaoSVG, GranoCafeSVG } from '@/components/BotanicalVectors';
 import { InstitutionalFooter } from '@/components/InstitutionalFooter';
+import { GpsReadOnlyMap } from '@/components/GpsReadOnlyMap';
+import { VenezuelanFlagBadge } from '@/components/VenezuelanIdentity';
 
 export const dynamic = 'force-dynamic';
 
@@ -153,7 +155,8 @@ export default async function PasaporteDigitalPage({
         {/* HERO: Identidad de la Finca + Logo */}
         <section className="relative rounded-[2rem] p-6 sm:p-7 text-center border border-amber-500/30 bg-gradient-to-b from-amber-950/80 via-stone-900/95 to-stone-950 shadow-[0_0_60px_-15px_rgba(245,158,11,0.35)] space-y-4">
           <div className="flex flex-col items-center gap-2">
-            <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-[11px] sm:text-xs font-semibold tracking-wide">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-[11px] sm:text-xs font-semibold tracking-wide">
+              <VenezuelanFlagBadge className="w-6 h-4" />
               <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
               <span>
                 {empresa.verificadaPorAdmin
@@ -324,7 +327,10 @@ export default async function PasaporteDigitalPage({
               </div>
 
               {empresa.coordenadasGps && (
-                <p className="text-xs text-stone-400 font-mono">GPS: {empresa.coordenadasGps}</p>
+                <GpsReadOnlyMap
+                  coordenadasGps={empresa.coordenadasGps}
+                  nombreFinca={empresa.nombreFinca}
+                />
               )}
 
               {empresa.historiaFinca && (

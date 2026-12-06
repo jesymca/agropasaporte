@@ -24,6 +24,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { QrCodeModal } from '@/components/QrCodeModal';
 import { LogoUploader } from '@/components/LogoUploader';
 import { LoteOrigenesSelector, type OrigenRow } from '@/components/LoteOrigenesSelector';
+import { GpsMapPickerField } from '@/components/GpsMapPickerField';
 
 type AdminTab = 'empresas' | 'lotes' | 'usuarios' | 'monetizacion' | 'emisiones';
 
@@ -1416,6 +1417,17 @@ export function AdminDashboardClient() {
                 value={String(empresaForm.altitudMsnm)}
                 onChange={(v) => setEmpresaForm({ ...empresaForm, altitudMsnm: Number(v) || 0 })}
               />
+              <div className="sm:col-span-2">
+                <GpsMapPickerField
+                  value={empresaForm.coordenadasGps}
+                  onChange={(coords) => setEmpresaForm({ ...empresaForm, coordenadasGps: coords })}
+                  defaultQueryHint={
+                    empresaForm.municipio && empresaForm.estado
+                      ? `${empresaForm.municipio}, ${empresaForm.estado}`
+                      : ''
+                  }
+                />
+              </div>
               <Field
                 label="Correo Contacto"
                 value={empresaForm.emailContacto}

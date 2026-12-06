@@ -30,6 +30,7 @@ const INSTITUTIONAL_LOGOS = [
 export function InstitutionalFooter() {
   return (
     <footer className="relative z-20 border-t border-stone-800/80 bg-stone-950/95 backdrop-blur-md">
+      <div className="h-1 w-full bg-gradient-to-r from-[#FFCC00] via-[#003893] to-[#CF142B]" />
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
         <div className="text-center space-y-1">
           <p className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.2em] text-amber-400">
