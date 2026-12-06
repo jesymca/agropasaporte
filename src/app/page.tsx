@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Navbar } from '@/components/Navbar';
 import { InstitutionalFooter } from '@/components/InstitutionalFooter';
 import { PassportSearchBox } from '@/components/PassportSearchBox';
+import { AppleBotanicalShowcase } from '@/components/AppleBotanicalShowcase';
 import { MazorcaCacaoSVG, GranoCafeSVG } from '@/components/BotanicalVectors';
 import { db } from '@/db';
 import { ensureDatabaseReady } from '@/db/bootstrap';
@@ -35,7 +36,7 @@ export default async function HomePage() {
     .limit(4);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#0c0806] text-stone-100 relative overflow-x-hidden">
+    <div className="min-h-screen flex flex-col bg-[#0c0806] text-stone-100 relative overflow-x-clip">
       {/* Barra superior de progreso Scroll-Driven */}
       <div className="fixed top-0 left-0 right-0 h-1 z-50 bg-stone-900/70">
         <div className="h-full bg-gradient-to-r from-amber-500 via-yellow-400 to-emerald-400 scroll-progress-bar" />
@@ -98,8 +99,18 @@ export default async function HomePage() {
               <QrCode className="w-4 h-4 text-amber-400" />
               Ver Experiencia QR en Vivo
             </Link>
+            <a
+              href="#stage-cacao"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-stone-950/80 hover:bg-stone-900 border border-amber-500/30 text-amber-300 font-semibold text-sm transition"
+            >
+              <Sparkles className="w-4 h-4" />
+              Explorar Anatomía Botánica
+            </a>
           </div>
         </section>
+
+        {/* ESCENARIO APPLE-STYLE SCROLL-DRIVEN (MAZORCA DE CACAO Y RAMITA DE CAFÉ) */}
+        <AppleBotanicalShowcase />
 
         {/* PILARES SCROLL-DRIVEN */}
         <section className="max-w-6xl mx-auto px-4 sm:px-6 py-10">

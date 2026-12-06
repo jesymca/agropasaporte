@@ -117,7 +117,7 @@ export default async function PasaporteDigitalPage({
   ].filter((s) => Boolean(s.value));
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#0c0806] text-stone-100 relative overflow-x-hidden">
+    <div className="min-h-screen flex flex-col bg-[#0c0806] text-stone-100 relative overflow-x-clip">
       {/* Barra superior de progreso Scroll-Driven */}
       <div className="fixed top-0 left-0 right-0 h-1.5 z-50 bg-stone-900/80 backdrop-blur">
         <div className="h-full bg-gradient-to-r from-amber-500 via-yellow-400 to-emerald-400 scroll-progress-bar" />
