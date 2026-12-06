@@ -109,6 +109,7 @@ export function ProducerDashboardClient({ initialTab = 'lotes' }: { initialTab?:
   const [lotes, setLotes] = useState<Lote[]>([]);
   const [loteOrigenesList, setLoteOrigenesList] = useState<LoteOrigenRecord[]>([]);
   const [config, setConfig] = useState<ConfigSistema | null>(null);
+  const [tasaBcv, setTasaBcv] = useState<number | null>(null);
 
   // Modales QR & Confirmación
   const [qrModal, setQrModal] = useState<{ open: boolean; codigoQr: string; nombre?: string }>({
@@ -192,6 +193,13 @@ export function ProducerDashboardClient({ initialTab = 'lotes' }: { initialTab?:
       setLotes(data.lotes || []);
       setLoteOrigenesList(data.loteOrigenes || []);
       setConfig(data.config || null);
+
+      fetch('/api/tasa-oficial')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((t) => {
+          if (t?.ok && t?.promedio) setTasaBcv(t.promedio);
+        })
+        .catch(() => {});
 
       if (data.user) {
         setPerfilForm({
@@ -494,10 +502,18 @@ export function ProducerDashboardClient({ initialTab = 'lotes' }: { initialTab?:
               <strong>Estado de Emisión:</strong> {config.mensajePasarela}
             </span>
           </div>
-          <span className="font-mono font-bold shrink-0">
-            {config.monetizacionActiva
-              ? `Tarifa base: $${config.precioBasePasaporteUsd.toFixed(2)} USD / lote`
-              : 'Emisión $0.00 USD (Exonerado)'}
+          <span className="font-mono font-bold shrink-0 text-right">
+            {config.monetizacionActiva ? (
+              <>
+                Tarifa base: ${config.precioBasePasaporteUsd.toFixed(2)} USD
+                {tasaBcv ? ` (≈ Bs. ${(config.precioBasePasaporteUsd * tasaBcv).toFixed(2)})` : ''} / lote
+              </>
+            ) : (
+              <>
+                Emisión $0.00 USD (Exonerado)
+                {tasaBcv ? ` • BCV: Bs. ${tasaBcv.toFixed(2)}` : ''}
+              </>
+            )}
           </span>
         </div>
       )}

@@ -17,6 +17,7 @@ import {
   X,
   ExternalLink,
   CheckCircle2,
+  RefreshCw,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/ToastProvider';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -151,6 +152,11 @@ export function AdminDashboardClient() {
     lotesNorven: 0,
     ingresosPagadosUsd: 0,
   });
+  const [tasaBcv, setTasaBcv] = useState<{
+    ok: boolean;
+    promedio: number | null;
+    fechaActualizacion: string | null;
+  }>({ ok: false, promedio: null, fechaActualizacion: null });
 
   // Modales auxiliares
   const [qrModal, setQrModal] = useState<{ open: boolean; codigoQr: string; nombre?: string }>({
@@ -277,6 +283,13 @@ export function AdminDashboardClient() {
       setEmisiones(data.emisiones || []);
       if (data.config) setConfig(data.config);
       if (data.kpis) setKpis(data.kpis);
+
+      fetch('/api/tasa-oficial')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((t) => {
+          if (t) setTasaBcv({ ok: t.ok, promedio: t.promedio, fechaActualizacion: t.fechaActualizacion });
+        })
+        .catch(() => {});
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Error cargando datos', 'error');
     } finally {
@@ -948,6 +961,43 @@ export function AdminDashboardClient() {
       {/* TAB: MONETIZACIÓN & SELLO NORVEN */}
       {tab === 'monetizacion' && (
         <div className="space-y-6">
+          {/* Widget Tasa Oficial BCV (ve.dolarapi.com) */}
+          <div className="rounded-2xl p-4 bg-stone-900/90 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <p className="text-xs font-bold uppercase tracking-wider text-amber-400">
+                Referencia Cambiaria Oficial (ve.dolarapi.com)
+              </p>
+              <p className="text-sm font-bold text-white">
+                {tasaBcv.ok && tasaBcv.promedio
+                  ? `1 USD = Bs. ${tasaBcv.promedio.toFixed(2)}`
+                  : 'Tasa oficial BCV no disponible en este entorno (se usará en producción)'}
+              </p>
+              {tasaBcv.fechaActualizacion && (
+                <p className="text-[11px] text-stone-400">
+                  Actualizado: {new Date(tasaBcv.fechaActualizacion).toLocaleString('es-VE')}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                const r = await fetch('/api/tasa-oficial');
+                const t = await r.json();
+                setTasaBcv({ ok: t.ok, promedio: t.promedio, fechaActualizacion: t.fechaActualizacion });
+                showToast(
+                  t.ok && t.promedio
+                    ? `Tasa BCV actualizada: Bs. ${t.promedio.toFixed(2)}`
+                    : 'No se pudo consultar ve.dolarapi.com en este momento.',
+                  t.ok ? 'success' : 'warning'
+                );
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-xs font-bold text-amber-300 border border-stone-700 shrink-0"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Actualizar Tasa BCV
+            </button>
+          </div>
+
           <form
             onSubmit={saveConfig}
             className="rounded-3xl p-6 bg-stone-900/90 border border-emerald-500/30 space-y-5"
@@ -1080,6 +1130,11 @@ export function AdminDashboardClient() {
                     <p className="text-2xl font-black text-amber-300">
                       ${plan.precioUsd.toFixed(2)} <span className="text-xs font-normal text-stone-400">USD</span>
                     </p>
+                    {tasaBcv.ok && tasaBcv.promedio && (
+                      <p className="text-xs font-semibold text-emerald-300">
+                        ≈ Bs. {(plan.precioUsd * tasaBcv.promedio).toFixed(2)} (Tasa Oficial BCV)
+                      </p>
+                    )}
                     <p className="text-xs text-stone-400 leading-relaxed">{plan.descripcion}</p>
                     {plan.incluyeSelloNorven && (
                       <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-400">
