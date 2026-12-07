@@ -6,6 +6,7 @@ import { PassportSearchBox } from '@/components/PassportSearchBox';
 import { AppleBotanicalShowcase } from '@/components/AppleBotanicalShowcase';
 import { MazorcaCacaoSVG, GranoCafeSVG } from '@/components/BotanicalVectors';
 import { VenezuelanFlagBadge, VenezuelanTricolorDivider } from '@/components/VenezuelanIdentity';
+import { computePassportProof } from '@/lib/crypto-passport';
 import { db } from '@/db';
 import { ensureDatabaseReady } from '@/db/bootstrap';
 import { lotes, empresas } from '@/db/schema';
@@ -138,10 +139,10 @@ export default async function HomePage() {
               <div className="w-11 h-11 rounded-2xl bg-amber-500/15 text-amber-400 flex items-center justify-center">
                 <QrCode className="w-6 h-6" />
               </div>
-              <h2 className="text-lg font-bold text-white">Pasaporte QR Sensorial</h2>
+              <h2 className="text-lg font-bold text-white">Pasaporte QR con Firma HMAC-SHA256</h2>
               <p className="text-sm text-stone-400 leading-relaxed">
-                Cada empaque lleva un código QR único que despliega la historia del terroir, altitud,
-                fermentación, curva de secado y puntaje de cata con animaciones sincronizadas al scroll.
+                Cada código QR integra una <strong>huella digital SHA-256</strong> y firma criptográfica{' '}
+                <strong>HMAC-SHA256</strong> anti-falsificación que valida la integridad del lote en tiempo real.
               </p>
             </div>
 
@@ -186,10 +187,22 @@ export default async function HomePage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {recientes.map(({ lote, empresa }) => (
+            {recientes.map(({ lote, empresa }) => {
+              const proof = computePassportProof({
+                codigoQr: lote.codigoQr,
+                empresaId: empresa.id,
+                rif: empresa.rif,
+                rubro: lote.rubro,
+                variedad: lote.variedad,
+                fechaCosecha: lote.fechaCosecha,
+                pesoKg: lote.pesoKg,
+                humedadFinal: lote.humedadFinal,
+                notasCata: lote.notasCata,
+              });
+              return (
               <Link
                 key={lote.id}
-                href={`/p/${encodeURIComponent(lote.codigoQr)}`}
+                href={`/p/${encodeURIComponent(lote.codigoQr)}?sig=${proof.signature}`}
                 className="group rounded-3xl p-5 bg-stone-900/85 hover:bg-stone-900 border border-stone-800 hover:border-amber-500/50 transition flex flex-col sm:flex-row items-start sm:items-center gap-4"
               >
                 <div className="w-16 h-16 rounded-2xl bg-white p-1.5 flex items-center justify-center shrink-0 overflow-hidden">
@@ -228,7 +241,8 @@ export default async function HomePage() {
 
                 <ArrowRight className="w-5 h-5 text-stone-500 group-hover:text-amber-400 transition shrink-0 self-end sm:self-center" />
               </Link>
-            ))}
+              );
+            })}
           </div>
         </section>
       </main>

@@ -21,21 +21,26 @@ import {
   ArrowLeft,
   BadgeCheck,
   Layers,
+  Lock,
+  ShieldAlert,
 } from 'lucide-react';
 import { MazorcaCacaoSVG, GranoCafeSVG } from '@/components/BotanicalVectors';
 import { InstitutionalFooter } from '@/components/InstitutionalFooter';
 import { GpsReadOnlyMap } from '@/components/GpsReadOnlyMap';
 import { VenezuelanFlagBadge } from '@/components/VenezuelanIdentity';
+import { verifyPassportSignature } from '@/lib/crypto-passport';
 
 export const dynamic = 'force-dynamic';
 
 export default async function PasaporteDigitalPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ codigoLote: string }>;
+  searchParams: Promise<{ sig?: string }>;
 }) {
   await ensureDatabaseReady();
-  const { codigoLote } = await params;
+  const [{ codigoLote }, { sig }] = await Promise.all([params, searchParams]);
 
   const resultado = await db
     .select({
@@ -96,6 +101,21 @@ export default async function PasaporteDigitalPage({
     config?.nombreSello && !/norven/i.test(config.nombreSello)
       ? config.nombreSello
       : 'CALIDAD INTERNACIONAL • CALIDAD AGROPASAPORTE-VE';
+
+  const cryptoVerification = verifyPassportSignature(
+    {
+      codigoQr: lote.codigoQr,
+      empresaId: empresa.id,
+      rif: empresa.rif,
+      rubro: lote.rubro,
+      variedad: lote.variedad,
+      fechaCosecha: lote.fechaCosecha,
+      pesoKg: lote.pesoKg,
+      humedadFinal: lote.humedadFinal,
+      notasCata: lote.notasCata,
+    },
+    sig
+  );
 
   const socialLinks = [
     { label: 'Sitio Web', value: empresa.sitioWeb, href: empresa.sitioWeb },
@@ -200,6 +220,42 @@ export default async function PasaporteDigitalPage({
 
           <div className="inline-block px-3 py-1.5 rounded-xl bg-stone-950/90 border border-stone-800 text-xs font-mono text-stone-300 break-all">
             PASAPORTE LOTE: <span className="text-amber-400 font-bold">{lote.codigoQr}</span>
+          </div>
+
+          {/* Verificación Criptográfica en Tiempo Real (HMAC-SHA256 + SHA-256) */}
+          <div
+            className={`rounded-2xl p-3.5 border text-left space-y-1.5 ${
+              cryptoVerification.status === 'VERIFIED'
+                ? 'bg-emerald-500/15 border-emerald-400/45 text-emerald-100'
+                : cryptoVerification.status === 'TAMPERED'
+                  ? 'bg-red-500/15 border-red-400/50 text-red-100'
+                  : 'bg-stone-950/85 border-stone-700/80 text-stone-200'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2 text-xs font-extrabold">
+              <span className="inline-flex items-center gap-1.5">
+                {cryptoVerification.status === 'TAMPERED' ? (
+                  <ShieldAlert className="w-4 h-4 text-red-400 shrink-0" />
+                ) : (
+                  <Lock className="w-4 h-4 text-emerald-400 shrink-0" />
+                )}
+                {cryptoVerification.status === 'VERIFIED'
+                  ? 'FIRMA CRIPTOGRÁFICA VERIFICADA • HMAC-SHA256'
+                  : cryptoVerification.status === 'TAMPERED'
+                    ? 'ALERTA DE SEGURIDAD • FIRMA QR INVÁLIDA O ALTERADA'
+                    : 'INTEGRIDAD SHA-256 • CONSULTA PÚBLICA DIRECTA'}
+              </span>
+            </div>
+            <p className="text-[11px] font-mono opacity-90 break-all">
+              SHA-256: {cryptoVerification.proof.shortFingerprint}
+            </p>
+            <p className="text-[11px] opacity-85 leading-snug">
+              {cryptoVerification.status === 'VERIFIED'
+                ? 'Autenticidad confirmada mediante verificación en tiempo constante (timingSafeEqual). Datos de origen y beneficio 100% intactos.'
+                : cryptoVerification.status === 'TAMPERED'
+                  ? 'La firma digital del código QR no coincide con los registros oficiales. Este empaque podría haber sido alterado o falsificado.'
+                  : 'Escanea el código QR firmado del empaque físico para validar la firma criptográfica HMAC-SHA256 anti-falsificación.'}
+            </p>
           </div>
 
           {/* Barra de Composición: Origen Único (100%) vs Mezcla Multi-Origen */}

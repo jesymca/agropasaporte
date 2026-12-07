@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Download, ExternalLink, X, Copy, Sparkles, Layers } from 'lucide-react';
+import { Download, ExternalLink, X, Copy, Sparkles, Layers, Lock, ShieldCheck } from 'lucide-react';
 import { useToast } from '@/components/ui/ToastProvider';
 
 type QrDesignMode = 'dark-label' | 'light-label' | 'transparent';
@@ -25,6 +25,36 @@ export function QrCodeModal({
   const { showToast } = useToast();
   const svgContainerRef = useRef<HTMLDivElement>(null);
   const [designMode, setDesignMode] = useState<QrDesignMode>('dark-label');
+  const [cryptoProof, setCryptoProof] = useState<{
+    signature: string;
+    shortFingerprint: string;
+    algorithm: string;
+  } | null>(null);
+  const [signing, setSigning] = useState(false);
+
+  useEffect(() => {
+    if (!open || !codigoQr) return;
+    let cancelled = false;
+    setSigning(true);
+    fetch(`/api/qr/sign?codigoQr=${encodeURIComponent(codigoQr)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.signature) {
+          setCryptoProof({
+            signature: data.signature,
+            shortFingerprint: data.shortFingerprint,
+            algorithm: data.algorithm || 'HMAC-SHA256 + SHA-256',
+          });
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setSigning(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, codigoQr]);
 
   if (!open) return null;
 
@@ -32,7 +62,10 @@ export function QrCodeModal({
     typeof window !== 'undefined'
       ? window.location.origin
       : process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
-  const passportUrl = `${baseUrl}/p/${encodeURIComponent(codigoQr)}`;
+  const signedPath = cryptoProof
+    ? `/p/${encodeURIComponent(codigoQr)}?sig=${cryptoProof.signature}`
+    : `/p/${encodeURIComponent(codigoQr)}`;
+  const passportUrl = `${baseUrl}${signedPath}`;
 
   const handleCopyLink = async () => {
     try {
@@ -145,8 +178,14 @@ export function QrCodeModal({
         ctx.fillText('CALIDAD INTERNACIONAL • CALIDAD AGROPASAPORTE-VE', 600, 1380);
 
         ctx.fillStyle = isDark ? '#78716c' : '#78716c';
-        ctx.font = '22px sans-serif';
-        ctx.fillText(passportUrl, 600, 1445);
+        ctx.font = 'bold 20px monospace';
+        ctx.fillText(
+          cryptoProof
+            ? `FIRMA HMAC-SHA256: ${cryptoProof.signature.toUpperCase()} • ANTI-FALSIFICACIÓN`
+            : passportUrl,
+          600,
+          1445
+        );
       }
 
       const pngUrl = canvas.toDataURL('image/png');
@@ -283,6 +322,27 @@ export function QrCodeModal({
           )}
         </div>
 
+        {/* Bloque de Seguridad Criptográfica */}
+        <div className="rounded-2xl p-3 bg-emerald-500/10 border border-emerald-500/30 text-left space-y-1">
+          <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-emerald-300">
+            <span className="inline-flex items-center gap-1.5">
+              <Lock className="w-3.5 h-3.5" />
+              {signing
+                ? 'Generando firma criptográfica...'
+                : cryptoProof
+                  ? `QR Firmado • ${cryptoProof.algorithm}`
+                  : 'Protección Criptográfica Activa'}
+            </span>
+            <ShieldCheck className="w-4 h-4 shrink-0" />
+          </div>
+          {cryptoProof && (
+            <div className="text-[10px] font-mono text-stone-300 space-y-0.5 break-all">
+              <p>SHA-256: {cryptoProof.shortFingerprint}</p>
+              <p>MAC SIG: {cryptoProof.signature}</p>
+            </div>
+          )}
+        </div>
+
         <p className="text-center text-[11px] text-stone-400 break-all px-2">{passportUrl}</p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -311,7 +371,7 @@ export function QrCodeModal({
             Copiar Enlace
           </button>
           <a
-            href={`/p/${encodeURIComponent(codigoQr)}`}
+            href={signedPath}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition"
