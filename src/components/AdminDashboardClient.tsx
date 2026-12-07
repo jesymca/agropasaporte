@@ -972,7 +972,7 @@ export function AdminDashboardClient() {
         </div>
       )}
 
-      {/* TAB: MONETIZACIÓN & SELLO NORVEN */}
+      {/* TAB: MONETIZACIÓN & SELLO CALIDAD AGROPASAPORTE-VE */}
       {tab === 'monetizacion' && (
         <div className="space-y-6">
           {/* Widget Tasa Oficial BCV (ve.dolarapi.com) */}

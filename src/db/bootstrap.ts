@@ -138,6 +138,22 @@ async function runDDLAndSeed() {
         .set({ nombreSello: 'CALIDAD INTERNACIONAL • CALIDAD AGROPASAPORTE-VE' })
         .where(eq(configuracionSistema.id, 'global'));
     }
+
+    // Migrar plan de certificación si una BD previa aún conserva textos de NORVEN
+    const existingPlans = await db.select().from(planesMonetizacion);
+    for (const plan of existingPlans) {
+      if (/norven/i.test(`${plan.nombre} ${plan.codigo} ${plan.descripcion}`)) {
+        await db
+          .update(planesMonetizacion)
+          .set({
+            nombre: 'Certificación Calidad Internacional AGROPASAPORTE-VE',
+            codigo: /norven/i.test(plan.codigo) ? 'CALIDAD-AGROVE' : plan.codigo,
+            descripcion:
+              'Auditoría institucional CYT/UPTPC y emisión del Sello de Calidad Internacional AGROPASAPORTE-VE para exportación.',
+          })
+          .where(eq(planesMonetizacion.id, plan.id));
+      }
+    }
     return;
   }
 
