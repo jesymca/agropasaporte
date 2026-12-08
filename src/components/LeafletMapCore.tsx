@@ -9,6 +9,7 @@ interface LeafletMapCoreProps {
   lat: number;
   lng: number;
   accuracyMeters?: number | null;
+  polygonLatLng?: [number, number][];
   interactive?: boolean;
   onSelect?: (lat: number, lng: number) => void;
   heightClass?: string;
@@ -19,6 +20,7 @@ export default function LeafletMapCore({
   lat,
   lng,
   accuracyMeters = null,
+  polygonLatLng = [],
   interactive = true,
   onSelect,
   heightClass = 'h-60',
@@ -28,6 +30,7 @@ export default function LeafletMapCore({
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
   const circleRef = useRef<L.Circle | null>(null);
+  const polygonRef = useRef<L.Polygon | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
   const labelsLayerRef = useRef<L.TileLayer | null>(null);
   const onSelectRef = useRef(onSelect);
@@ -76,6 +79,16 @@ export default function LeafletMapCore({
       marker.bindPopup(label);
     }
 
+    if (polygonLatLng && polygonLatLng.length >= 3) {
+      polygonRef.current = L.polygon(polygonLatLng, {
+        color: '#10b981',
+        weight: 2,
+        fillColor: '#10b981',
+        fillOpacity: 0.18,
+        dashArray: '5 4',
+      }).addTo(map);
+    }
+
     if (interactive) {
       marker.on('dragend', () => {
         const pos = marker.getLatLng();
@@ -103,6 +116,7 @@ export default function LeafletMapCore({
       mapRef.current = null;
       markerRef.current = null;
       circleRef.current = null;
+      polygonRef.current = null;
       tileLayerRef.current = null;
       labelsLayerRef.current = null;
     };

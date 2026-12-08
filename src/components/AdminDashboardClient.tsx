@@ -18,6 +18,9 @@ import {
   ExternalLink,
   CheckCircle2,
   RefreshCw,
+  Cpu,
+  TreePine,
+  Globe2,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/ToastProvider';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -25,8 +28,10 @@ import { QrCodeModal } from '@/components/QrCodeModal';
 import { LogoUploader } from '@/components/LogoUploader';
 import { LoteOrigenesSelector, type OrigenRow } from '@/components/LoteOrigenesSelector';
 import { GpsMapPickerField } from '@/components/GpsMapPickerField';
+import { IotConnectModal } from '@/components/IotConnectModal';
+import { AdminBitacoraTab } from '@/components/AdminBitacoraTab';
 
-type AdminTab = 'empresas' | 'lotes' | 'usuarios' | 'monetizacion' | 'emisiones';
+type AdminTab = 'empresas' | 'lotes' | 'usuarios' | 'monetizacion' | 'emisiones' | 'bitacora';
 
 interface AdminUser {
   id: string;
@@ -63,6 +68,8 @@ interface AdminEmpresa {
   instagram: string | null;
   verificadaPorAdmin: boolean;
   selloNorven: boolean;
+  areaHectareas?: number;
+  eudrEstado?: string;
 }
 
 interface AdminLote {
@@ -152,6 +159,8 @@ export function AdminDashboardClient() {
     totalLotes: 0,
     lotesNorven: 0,
     ingresosPagadosUsd: 0,
+    totalVisitas: 0,
+    ipsUnicas: 0,
   });
   const [tasaBcv, setTasaBcv] = useState<{
     ok: boolean;
@@ -169,6 +178,11 @@ export function AdminDashboardClient() {
     open: false,
     codigoQr: '',
   });
+  const [iotModal, setIotModal] = useState<{
+    open: boolean;
+    loteId: string;
+    codigoQr: string;
+  }>({ open: false, loteId: '', codigoQr: '' });
   const [confirmDelete, setConfirmDelete] = useState<{
     open: boolean;
     endpoint: string;
@@ -216,6 +230,8 @@ export function AdminDashboardClient() {
     instagram: '',
     verificadaPorAdmin: false,
     selloNorven: false,
+    areaHectareas: 4.5,
+    eudrEstado: 'VERIFICADO_DEFORESTACION_CERO',
   });
 
   // Modal Lote CRUD
@@ -540,7 +556,7 @@ export function AdminDashboardClient() {
       </div>
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <KpiCard label="Usuarios" value={String(kpis.totalUsers)} />
         <KpiCard label="Empresas / Fincas" value={String(kpis.totalEmpresas)} />
         <KpiCard label="Lotes QR" value={String(kpis.totalLotes)} />
@@ -550,6 +566,7 @@ export function AdminDashboardClient() {
           value={`$${kpis.ingresosPagadosUsd.toFixed(2)}`}
           accent="amber"
         />
+        <KpiCard label="Visitas / IPs" value={`${kpis.totalVisitas} / ${kpis.ipsUnicas}`} />
       </div>
 
       {/* Tabs */}
@@ -561,6 +578,7 @@ export function AdminDashboardClient() {
             { id: 'usuarios', label: `Usuarios (${users.length})`, icon: Users },
             { id: 'monetizacion', label: 'Monetización & Calidad', icon: Coins },
             { id: 'emisiones', label: `Emisiones (${emisiones.length})`, icon: Receipt },
+            { id: 'bitacora', label: `Bitácora IP (${kpis.totalVisitas})`, icon: Globe2 },
           ] as const
         ).map((item) => {
           const Icon = item.icon;
@@ -607,6 +625,8 @@ export function AdminDashboardClient() {
                   instagram: '',
                   verificadaPorAdmin: true,
                   selloNorven: false,
+                  areaHectareas: 4.5,
+                  eudrEstado: 'VERIFICADO_DEFORESTACION_CERO',
                 });
                 setEmpresaModal({ open: true, id: null });
               }}
@@ -664,6 +684,9 @@ export function AdminDashboardClient() {
                     <BadgeCheck className="w-3.5 h-3.5" />
                     {emp.selloNorven ? 'Calidad AGROPASAPORTE-VE' : 'Otorgar Sello Calidad'}
                   </button>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold bg-emerald-500/10 border border-emerald-500/25 text-emerald-300">
+                    <TreePine className="w-3.5 h-3.5" /> EUDR {emp.areaHectareas ?? 4.5} ha
+                  </span>
                 </div>
 
                 <div className="flex items-center gap-2 pt-2 border-t border-stone-800">
@@ -687,6 +710,8 @@ export function AdminDashboardClient() {
                         instagram: emp.instagram || '',
                         verificadaPorAdmin: emp.verificadaPorAdmin,
                         selloNorven: emp.selloNorven,
+                        areaHectareas: emp.areaHectareas ?? 4.5,
+                        eudrEstado: emp.eudrEstado || 'VERIFICADO_DEFORESTACION_CERO',
                       });
                       setEmpresaModal({ open: true, id: emp.id });
                     }}
@@ -796,6 +821,19 @@ export function AdminDashboardClient() {
                       className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-500 text-stone-950 font-bold text-xs"
                     >
                       <QrCode className="w-3.5 h-3.5" /> QR Empaque
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setIotModal({
+                          open: true,
+                          loteId: lote.id,
+                          codigoQr: lote.codigoQr,
+                        })
+                      }
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 font-bold text-xs"
+                    >
+                      <Cpu className="w-3.5 h-3.5" /> IoT
                     </button>
                     <a
                       href={`/p/${encodeURIComponent(lote.codigoQr)}`}
@@ -1295,6 +1333,9 @@ export function AdminDashboardClient() {
         </div>
       )}
 
+      {/* TAB: BITÁCORA IP */}
+      {tab === 'bitacora' && <AdminBitacoraTab />}
+
       {/* MODAL USUARIO */}
       {userModal.open && (
         <ModalWrapper
@@ -1465,6 +1506,27 @@ export function AdminDashboardClient() {
                 value={empresaForm.instagram}
                 onChange={(v) => setEmpresaForm({ ...empresaForm, instagram: v })}
               />
+              <Field
+                label="Área Parcela EUDR (ha)"
+                type="number"
+                step="0.1"
+                value={String(empresaForm.areaHectareas)}
+                onChange={(v) => setEmpresaForm({ ...empresaForm, areaHectareas: Number(v) || 0 })}
+              />
+              <div>
+                <label className="block text-xs font-semibold text-stone-300 mb-1.5">
+                  Estado EUDR (UE 2023/1115)
+                </label>
+                <select
+                  value={empresaForm.eudrEstado}
+                  onChange={(e) => setEmpresaForm({ ...empresaForm, eudrEstado: e.target.value })}
+                  className="w-full rounded-xl bg-stone-950 border border-stone-700 px-3.5 py-2.5 text-sm text-white"
+                >
+                  <option value="VERIFICADO_DEFORESTACION_CERO">Verificado Deforestación Cero</option>
+                  <option value="EN_REVISION_SATELITAL">En Revisión Satelital</option>
+                  <option value="PENDIENTE_POLIGONO">Pendiente Polígono GPS</option>
+                </select>
+              </div>
             </div>
             <div className="flex flex-wrap gap-4 pt-1">
               <label className="inline-flex items-center gap-2 text-xs font-semibold text-stone-200">
@@ -1777,6 +1839,13 @@ export function AdminDashboardClient() {
         nombreComercial={qrModal.nombre}
         rubro={qrModal.rubro}
         onClose={() => setQrModal({ open: false, codigoQr: '' })}
+      />
+
+      <IotConnectModal
+        open={iotModal.open}
+        loteId={iotModal.loteId}
+        codigoQr={iotModal.codigoQr}
+        onClose={() => setIotModal({ open: false, loteId: '', codigoQr: '' })}
       />
 
       <ConfirmDialog

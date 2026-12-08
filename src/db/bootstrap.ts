@@ -7,11 +7,152 @@ import {
   configuracionSistema,
   planesMonetizacion,
   emisionesPasaporte,
+  iotLecturas,
 } from './schema';
 import { count, eq } from 'drizzle-orm';
+import { hashSha3_512 } from '@/lib/crypto-passport';
+import { buildEudrPolygonFromPoint } from '@/lib/eudr';
 
 let initialized = false;
 let initPromise: Promise<void> | null = null;
+
+async function ensureEudrAndIotMigrations() {
+  try {
+    const info = await libsqlClient.execute(`PRAGMA table_info(empresas)`);
+    const existingCols = new Set(
+      info.rows.map((r) => String((r as unknown as { name?: string })?.name ?? r[1] ?? ''))
+    );
+    const statements: string[] = [];
+    if (!existingCols.has('area_hectareas')) {
+      statements.push(`ALTER TABLE empresas ADD COLUMN area_hectareas REAL NOT NULL DEFAULT 4.5`);
+    }
+    if (!existingCols.has('eudr_geojson')) {
+      statements.push(`ALTER TABLE empresas ADD COLUMN eudr_geojson TEXT`);
+    }
+    if (!existingCols.has('eudr_estado')) {
+      statements.push(
+        `ALTER TABLE empresas ADD COLUMN eudr_estado TEXT NOT NULL DEFAULT 'VERIFICADO_DEFORESTACION_CERO'`
+      );
+    }
+    if (!existingCols.has('eudr_fecha_corte')) {
+      statements.push(`ALTER TABLE empresas ADD COLUMN eudr_fecha_corte TEXT NOT NULL DEFAULT '2020-12-31'`);
+    }
+    if (statements.length > 0) {
+      await libsqlClient.batch(statements, 'write');
+    }
+  } catch {
+    // Columnas ya presentes o tabla recién creada
+  }
+}
+
+async function seedDemoIotAndEudrIfEmpty() {
+  // Asegurar polígonos GeoJSON EUDR en las fincas demo si aún no lo tienen
+  const cacaoEmpresa = await db.query.empresas.findFirst({
+    where: eq(empresas.id, 'demo-empresa-cacao'),
+  });
+  if (cacaoEmpresa && !cacaoEmpresa.eudrGeoJson) {
+    const poly = buildEudrPolygonFromPoint(10.4432, -67.9214, 6.8, cacaoEmpresa.nombreFinca);
+    await db
+      .update(empresas)
+      .set({
+        areaHectareas: poly.properties.areaHectares,
+        eudrGeoJson: JSON.stringify(poly),
+        eudrEstado: 'VERIFICADO_DEFORESTACION_CERO',
+        eudrFechaCorte: '2020-12-31',
+      })
+      .where(eq(empresas.id, 'demo-empresa-cacao'));
+  }
+
+  const cafeEmpresa = await db.query.empresas.findFirst({
+    where: eq(empresas.id, 'demo-empresa-cafe'),
+  });
+  if (cafeEmpresa && !cafeEmpresa.eudrGeoJson) {
+    const poly = buildEudrPolygonFromPoint(8.6341, -71.0782, 5.2, cafeEmpresa.nombreFinca);
+    await db
+      .update(empresas)
+      .set({
+        areaHectareas: poly.properties.areaHectares,
+        eudrGeoJson: JSON.stringify(poly),
+        eudrEstado: 'VERIFICADO_DEFORESTACION_CERO',
+        eudrFechaCorte: '2020-12-31',
+      })
+      .where(eq(empresas.id, 'demo-empresa-cafe'));
+  }
+
+  const [{ value: iotCount }] = await db.select({ value: count() }).from(iotLecturas);
+  if (iotCount > 0) return;
+
+  const demoCacao = await db.query.lotes.findFirst({ where: eq(lotes.id, 'demo-lote-cacao-001') });
+  const demoCafe = await db.query.lotes.findFirst({ where: eq(lotes.id, 'demo-lote-cafe-001') });
+
+  const baseTs = Date.UTC(2026, 9, 16, 12, 0, 0);
+  const rows: Array<typeof iotLecturas.$inferInsert> = [];
+
+  if (demoCacao) {
+    const cacaoCurve = [
+      { id: 'iot-cacao-1', h: 0, etapa: 'FERMENTACION' as const, temp: 27.4, hr: 84, hg: 38.0, ph: 6.3, bat: 98 },
+      { id: 'iot-cacao-2', h: 24, etapa: 'FERMENTACION' as const, temp: 35.8, hr: 88, hg: 35.5, ph: 5.7, bat: 97 },
+      { id: 'iot-cacao-3', h: 48, etapa: 'FERMENTACION' as const, temp: 44.2, hr: 91, hg: 32.0, ph: 5.2, bat: 95 },
+      { id: 'iot-cacao-4', h: 72, etapa: 'FERMENTACION' as const, temp: 48.5, hr: 89, hg: 28.4, ph: 4.9, bat: 94 },
+      { id: 'iot-cacao-5', h: 120, etapa: 'FERMENTACION' as const, temp: 45.1, hr: 82, hg: 24.0, ph: 4.8, bat: 92 },
+      { id: 'iot-cacao-6', h: 168, etapa: 'SECADO' as const, temp: 39.0, hr: 61, hg: 14.2, ph: 4.8, bat: 91 },
+      { id: 'iot-cacao-7', h: 240, etapa: 'SECADO' as const, temp: 34.5, hr: 54, hg: 6.8, ph: 4.8, bat: 90 },
+    ];
+    for (const p of cacaoCurve) {
+      const ts = new Date(baseTs + p.h * 3600 * 1000);
+      rows.push({
+        id: p.id,
+        loteId: demoCacao.id,
+        deviceId: 'LORAWAN-PATANEMO-CAJON-01',
+        protocolo: 'LORAWAN',
+        etapa: p.etapa,
+        temperaturaC: p.temp,
+        humedadRelativaPct: p.hr,
+        humedadGranoPct: p.hg,
+        ph: p.ph,
+        bateriaPct: p.bat,
+        sha3Hash: hashSha3_512(
+          `${demoCacao.id}|LORAWAN-PATANEMO-CAJON-01|${p.etapa}|${p.temp}|${p.hg}|${p.ph}|${ts.toISOString()}`
+        ),
+        recordedAt: ts,
+      });
+    }
+  }
+
+  if (demoCafe) {
+    const cafeBase = Date.UTC(2026, 10, 2, 10, 0, 0);
+    const cafeCurve = [
+      { id: 'iot-cafe-1', h: 0, etapa: 'FERMENTACION' as const, temp: 17.8, hr: 82, hg: 52.0, ph: 5.6, bat: 99 },
+      { id: 'iot-cafe-2', h: 18, etapa: 'FERMENTACION' as const, temp: 18.4, hr: 85, hg: 49.0, ph: 4.5, bat: 98 },
+      { id: 'iot-cafe-3', h: 36, etapa: 'FERMENTACION' as const, temp: 18.9, hr: 86, hg: 46.5, ph: 4.0, bat: 97 },
+      { id: 'iot-cafe-4', h: 120, etapa: 'SECADO' as const, temp: 24.5, hr: 60, hg: 22.4, ph: 4.0, bat: 95 },
+      { id: 'iot-cafe-5', h: 280, etapa: 'SECADO' as const, temp: 23.2, hr: 52, hg: 10.6, ph: 4.0, bat: 93 },
+    ];
+    for (const p of cafeCurve) {
+      const ts = new Date(cafeBase + p.h * 3600 * 1000);
+      rows.push({
+        id: p.id,
+        loteId: demoCafe.id,
+        deviceId: 'ESP32-MERIDA-BIOREACTOR-02',
+        protocolo: 'ESP32_MQTT',
+        etapa: p.etapa,
+        temperaturaC: p.temp,
+        humedadRelativaPct: p.hr,
+        humedadGranoPct: p.hg,
+        ph: p.ph,
+        bateriaPct: p.bat,
+        sha3Hash: hashSha3_512(
+          `${demoCafe.id}|ESP32-MERIDA-BIOREACTOR-02|${p.etapa}|${p.temp}|${p.hg}|${p.ph}|${ts.toISOString()}`
+        ),
+        recordedAt: ts,
+      });
+    }
+  }
+
+  if (rows.length > 0) {
+    await db.insert(iotLecturas).values(rows);
+  }
+}
 
 async function runDDLAndSeed() {
   // Batch único: reduce de 7 round-trips secuenciales a 1 sola llamada HTTP a Turso
@@ -58,6 +199,10 @@ async function runDDLAndSeed() {
         youtube TEXT,
         verificada_por_admin INTEGER NOT NULL DEFAULT 0,
         sello_norven INTEGER NOT NULL DEFAULT 0,
+        area_hectareas REAL NOT NULL DEFAULT 4.5,
+        eudr_geojson TEXT,
+        eudr_estado TEXT NOT NULL DEFAULT 'VERIFICADO_DEFORESTACION_CERO',
+        eudr_fecha_corte TEXT NOT NULL DEFAULT '2020-12-31',
         created_at INTEGER
       )`,
       `CREATE TABLE IF NOT EXISTS lotes (
@@ -121,9 +266,49 @@ async function runDDLAndSeed() {
         observaciones TEXT,
         created_at INTEGER
       )`,
+      `CREATE TABLE IF NOT EXISTS iot_lecturas (
+        id TEXT PRIMARY KEY,
+        lote_id TEXT NOT NULL REFERENCES lotes(id) ON DELETE CASCADE,
+        device_id TEXT NOT NULL,
+        protocolo TEXT NOT NULL DEFAULT 'LORAWAN',
+        etapa TEXT NOT NULL DEFAULT 'FERMENTACION',
+        temperatura_c REAL NOT NULL,
+        humedad_relativa_pct REAL,
+        humedad_grano_pct REAL,
+        ph REAL,
+        bateria_pct REAL,
+        sha3_hash TEXT NOT NULL,
+        recorded_at INTEGER
+      )`,
+      `CREATE TABLE IF NOT EXISTS bitacora_visitas (
+        id TEXT PRIMARY KEY,
+        ip_address TEXT NOT NULL,
+        ip_source TEXT NOT NULL,
+        ruta TEXT NOT NULL,
+        metodo TEXT NOT NULL DEFAULT 'GET',
+        canal TEXT NOT NULL DEFAULT 'WEB',
+        codigo_lote TEXT,
+        pais TEXT,
+        region TEXT,
+        ciudad TEXT,
+        referer TEXT,
+        user_agent TEXT,
+        dispositivo TEXT,
+        navegador TEXT,
+        sistema_operativo TEXT,
+        usuario_id TEXT,
+        usuario_email TEXT,
+        usuario_rol TEXT,
+        sha3_hash TEXT NOT NULL,
+        created_at INTEGER
+      )`,
+      `CREATE INDEX IF NOT EXISTS idx_bitacora_created_at ON bitacora_visitas (created_at DESC)`,
+      `CREATE INDEX IF NOT EXISTS idx_bitacora_ip ON bitacora_visitas (ip_address)`,
     ],
     'write'
   );
+
+  await ensureEudrAndIotMigrations();
 
   // Fast-path: verificar si la BD ya fue sembrada previamente
   const existingConfig = await db.query.configuracionSistema.findFirst({
@@ -154,6 +339,7 @@ async function runDDLAndSeed() {
           .where(eq(planesMonetizacion.id, plan.id));
       }
     }
+    await seedDemoIotAndEudrIfEmpty();
     return;
   }
 
@@ -387,6 +573,8 @@ async function runDDLAndSeed() {
       },
     ]);
   }
+
+  await seedDemoIotAndEudrIfEmpty();
 }
 
 export async function ensureDatabaseReady() {

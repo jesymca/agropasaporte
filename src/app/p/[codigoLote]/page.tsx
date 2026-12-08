@@ -1,8 +1,10 @@
 import React from 'react';
 import Link from 'next/link';
+import { headers } from 'next/headers';
+import { after } from 'next/server';
 import { db } from '@/db';
 import { ensureDatabaseReady } from '@/db/bootstrap';
-import { lotes, empresas, loteOrigenes, configuracionSistema } from '@/db/schema';
+import { lotes, empresas, loteOrigenes, configuracionSistema, iotLecturas } from '@/db/schema';
 import { asc, eq } from 'drizzle-orm';
 import { notFound } from 'next/navigation';
 import {
@@ -29,6 +31,10 @@ import { InstitutionalFooter } from '@/components/InstitutionalFooter';
 import { GpsReadOnlyMap } from '@/components/GpsReadOnlyMap';
 import { VenezuelanFlagBadge } from '@/components/VenezuelanIdentity';
 import { verifyPassportSignature } from '@/lib/crypto-passport';
+import { recordVisit } from '@/lib/visit-logger';
+import { resolveEmpresaEudrFeature } from '@/lib/eudr';
+import { IotTelemetryChart } from '@/components/IotTelemetryChart';
+import { PassportInnovationsPanel } from '@/components/PassportInnovationsPanel';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,10 +43,28 @@ export default async function PasaporteDigitalPage({
   searchParams,
 }: {
   params: Promise<{ codigoLote: string }>;
-  searchParams: Promise<{ sig?: string }>;
+  searchParams: Promise<{ sig?: string; channel?: string }>;
 }) {
   await ensureDatabaseReady();
-  const [{ codigoLote }, { sig }] = await Promise.all([params, searchParams]);
+  const [{ codigoLote }, { sig, channel }, reqHeaders] = await Promise.all([
+    params,
+    searchParams,
+    headers(),
+  ]);
+  const decodedCodigo = decodeURIComponent(codigoLote);
+  const hdrsSnapshot = new Headers(reqHeaders);
+  after(async () => {
+    try {
+      await recordVisit({
+        headers: hdrsSnapshot,
+        ruta: `/p/${decodedCodigo}`,
+        canal: channel === 'nfc' ? 'NFC' : sig ? 'QR' : 'WEB',
+        codigoLote: decodedCodigo,
+      });
+    } catch {
+      // No interrumpir renderizado
+    }
+  });
 
   const resultado = await db
     .select({
@@ -56,7 +80,7 @@ export default async function PasaporteDigitalPage({
   const { lote, empresa } = resultado[0];
   const isCacao = lote.rubro === 'CACAO';
 
-  const [origenesRaw, config] = await Promise.all([
+  const [origenesRaw, config, iotReadings] = await Promise.all([
     db
       .select({
         origen: loteOrigenes,
@@ -69,7 +93,21 @@ export default async function PasaporteDigitalPage({
     db.query.configuracionSistema.findFirst({
       where: eq(configuracionSistema.id, 'global'),
     }),
+    db
+      .select()
+      .from(iotLecturas)
+      .where(eq(iotLecturas.loteId, lote.id))
+      .orderBy(asc(iotLecturas.recordedAt)),
   ]);
+
+  const eudrInfo = resolveEmpresaEudrFeature({
+    coordenadasGps: empresa.coordenadasGps,
+    areaHectareas: empresa.areaHectareas,
+    eudrGeoJson: empresa.eudrGeoJson,
+    eudrEstado: empresa.eudrEstado,
+    eudrFechaCorte: empresa.eudrFechaCorte,
+    nombreFinca: empresa.nombreFinca,
+  });
 
   const origenes =
     origenesRaw.length > 0
@@ -222,14 +260,14 @@ export default async function PasaporteDigitalPage({
             PASAPORTE LOTE: <span className="text-amber-400 font-bold">{lote.codigoQr}</span>
           </div>
 
-          {/* Verificación Criptográfica en Tiempo Real (HMAC-SHA256 + SHA-256) */}
+          {/* Verificación Criptográfica Post-Cuántica en Tiempo Real (ML-DSA-87 + SHA3-512) */}
           <div
             className={`rounded-2xl p-3.5 border text-left space-y-1.5 ${
-              cryptoVerification.status === 'VERIFIED'
+              cryptoVerification.status === 'VERIFIED' || cryptoVerification.status === 'LEGACY_VERIFIED'
                 ? 'bg-emerald-500/15 border-emerald-400/45 text-emerald-100'
                 : cryptoVerification.status === 'TAMPERED'
                   ? 'bg-red-500/15 border-red-400/50 text-red-100'
-                  : 'bg-stone-950/85 border-stone-700/80 text-stone-200'
+                  : 'bg-stone-950/85 border-violet-500/35 text-stone-200'
             }`}
           >
             <div className="flex items-center justify-between gap-2 text-xs font-extrabold">
@@ -240,21 +278,25 @@ export default async function PasaporteDigitalPage({
                   <Lock className="w-4 h-4 text-emerald-400 shrink-0" />
                 )}
                 {cryptoVerification.status === 'VERIFIED'
-                  ? 'FIRMA CRIPTOGRÁFICA VERIFICADA • HMAC-SHA256'
-                  : cryptoVerification.status === 'TAMPERED'
-                    ? 'ALERTA DE SEGURIDAD • FIRMA QR INVÁLIDA O ALTERADA'
-                    : 'INTEGRIDAD SHA-256 • CONSULTA PÚBLICA DIRECTA'}
+                  ? `FIRMA POST-CUÁNTICA VERIFICADA • ML-DSA-87${channel === 'nfc' ? ' (NFC)' : ''}`
+                  : cryptoVerification.status === 'LEGACY_VERIFIED'
+                    ? 'FIRMA VERIFICADA (COMPATIBLE) • SELLO ML-DSA-87 ACTIVO'
+                    : cryptoVerification.status === 'TAMPERED'
+                      ? 'ALERTA DE SEGURIDAD • FIRMA QR/NFC INVÁLIDA O ALTERADA'
+                      : 'INTEGRIDAD SHA3-512 • CERTIFICADO ML-DSA-87'}
               </span>
             </div>
             <p className="text-[11px] font-mono opacity-90 break-all">
-              SHA-256: {cryptoVerification.proof.shortFingerprint}
+              SHA3-512: {cryptoVerification.proof.shortFingerprint} • {cryptoVerification.proof.nistLevel}
             </p>
             <p className="text-[11px] opacity-85 leading-snug">
               {cryptoVerification.status === 'VERIFIED'
-                ? 'Autenticidad confirmada mediante verificación en tiempo constante (timingSafeEqual). Datos de origen y beneficio 100% intactos.'
-                : cryptoVerification.status === 'TAMPERED'
-                  ? 'La firma digital del código QR no coincide con los registros oficiales. Este empaque podría haber sido alterado o falsificado.'
-                  : 'Escanea el código QR firmado del empaque físico para validar la firma criptográfica HMAC-SHA256 anti-falsificación.'}
+                ? 'Autenticidad confirmada con criptografía resistente a computación cuántica (NIST FIPS 204 ML-DSA-87 + HMAC-SHA3-512 en tiempo constante).'
+                : cryptoVerification.status === 'LEGACY_VERIFIED'
+                  ? 'QR clásico válido verificado en tiempo constante y respaldado por certificado asimétrico ML-DSA-87.'
+                  : cryptoVerification.status === 'TAMPERED'
+                    ? 'La firma digital del código QR o etiqueta NFC no coincide con los registros oficiales. Este empaque podría haber sido alterado o falsificado.'
+                    : 'Escanea el código QR o etiqueta NFC del empaque físico para validar el token post-cuántico anti-falsificación.'}
             </p>
           </div>
 
@@ -390,7 +432,8 @@ export default async function PasaporteDigitalPage({
               {empresa.coordenadasGps && (
                 <GpsReadOnlyMap
                   coordenadasGps={empresa.coordenadasGps}
-                  nombreFinca={empresa.nombreFinca}
+                  nombreFinca={`${empresa.nombreFinca} (EUDR ${eudrInfo.areaHectareas} ha)`}
+                  polygonLatLng={eudrInfo.polygonRingLatLng}
                 />
               )}
 
@@ -442,6 +485,7 @@ export default async function PasaporteDigitalPage({
             <Droplets className="w-4 h-4 shrink-0" />
             <span>Humedad controlada de exportación: {lote.humedadFinal}%</span>
           </div>
+          <IotTelemetryChart readings={iotReadings} />
         </section>
 
         {/* ETAPA 4: Perfil Sensorial */}
@@ -525,6 +569,21 @@ export default async function PasaporteDigitalPage({
             )}
           </section>
         )}
+
+        {/* ETAPA 6: Seguridad Post-Cuántica, EUDR & Credencial Verificable W3C */}
+        <PassportInnovationsPanel
+          codigoQr={lote.codigoQr}
+          pqcAlgorithm={cryptoVerification.proof.algorithm}
+          nistLevel={cryptoVerification.proof.nistLevel}
+          hashSha3_512={cryptoVerification.proof.hashSha3_512}
+          publicKeyFingerprint={cryptoVerification.proof.pqcPublicKeyFingerprint}
+          mlDsaSignaturePreview={cryptoVerification.proof.mlDsaSignaturePreview}
+          mlDsaVerified={cryptoVerification.proof.mlDsaVerified}
+          eudrStatus={eudrInfo.status}
+          eudrAreaHa={eudrInfo.areaHectareas}
+          eudrCutoffDate={eudrInfo.cutoffDate}
+          channel={channel}
+        />
       </main>
 
       <InstitutionalFooter />

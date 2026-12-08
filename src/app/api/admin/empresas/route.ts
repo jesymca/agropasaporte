@@ -4,6 +4,7 @@ import { db } from '@/db';
 import { ensureDatabaseReady } from '@/db/bootstrap';
 import { empresas } from '@/db/schema';
 import { eq } from 'drizzle-orm';
+import { resolveEmpresaEudrInput } from '@/lib/eudr';
 
 export async function POST(request: Request) {
   const guard = await requireSuperAdmin();
@@ -17,6 +18,7 @@ export async function POST(request: Request) {
   }
 
   const id = crypto.randomUUID();
+  const eudr = resolveEmpresaEudrInput(body);
   await db.insert(empresas).values({
     id,
     userId: body.userId,
@@ -40,6 +42,10 @@ export async function POST(request: Request) {
     youtube: body.youtube || null,
     verificadaPorAdmin: Boolean(body.verificadaPorAdmin),
     selloNorven: Boolean(body.selloNorven),
+    areaHectareas: eudr.areaHectareas,
+    eudrEstado: eudr.eudrEstado,
+    eudrGeoJson: eudr.eudrGeoJson,
+    eudrFechaCorte: '2020-12-31',
   });
 
   const created = await db.query.empresas.findFirst({ where: eq(empresas.id, id) });
@@ -55,6 +61,13 @@ export async function PUT(request: Request) {
   if (!body.id) {
     return NextResponse.json({ error: 'Falta el ID de la empresa.' }, { status: 400 });
   }
+
+  const hasEudrUpdate =
+    body.areaHectareas !== undefined ||
+    body.coordenadasGps !== undefined ||
+    body.eudrEstado !== undefined ||
+    body.eudrGeoJson !== undefined;
+  const eudr = hasEudrUpdate ? resolveEmpresaEudrInput(body) : null;
 
   await db
     .update(empresas)
@@ -81,6 +94,9 @@ export async function PUT(request: Request) {
       verificadaPorAdmin:
         typeof body.verificadaPorAdmin === 'boolean' ? body.verificadaPorAdmin : undefined,
       selloNorven: typeof body.selloNorven === 'boolean' ? body.selloNorven : undefined,
+      areaHectareas: eudr ? eudr.areaHectareas : undefined,
+      eudrEstado: eudr ? eudr.eudrEstado : undefined,
+      eudrGeoJson: eudr ? eudr.eudrGeoJson : undefined,
     })
     .where(eq(empresas.id, body.id));
 

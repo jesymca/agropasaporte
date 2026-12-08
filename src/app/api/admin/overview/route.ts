@@ -10,6 +10,7 @@ import {
   configuracionSistema,
   planesMonetizacion,
   emisionesPasaporte,
+  bitacoraVisitas,
 } from '@/db/schema';
 import { asc, desc, eq } from 'drizzle-orm';
 
@@ -19,7 +20,7 @@ export async function GET() {
 
   await ensureDatabaseReady();
 
-  const [allUsers, allEmpresas, allLotes, allOrigenes, config, allPlanes, allEmisiones] =
+  const [allUsers, allEmpresas, allLotes, allOrigenes, config, allPlanes, allEmisiones, recentVisits] =
     await Promise.all([
       db.select().from(users).orderBy(desc(users.createdAt)),
       db.select().from(empresas).orderBy(desc(empresas.createdAt)),
@@ -28,6 +29,7 @@ export async function GET() {
       db.query.configuracionSistema.findFirst({ where: eq(configuracionSistema.id, 'global') }),
       db.select().from(planesMonetizacion).orderBy(desc(planesMonetizacion.createdAt)),
       db.select().from(emisionesPasaporte).orderBy(desc(emisionesPasaporte.createdAt)),
+      db.select().from(bitacoraVisitas).orderBy(desc(bitacoraVisitas.createdAt)).limit(500),
     ]);
 
   const ingresosPagadosUsd = allEmisiones
@@ -48,6 +50,8 @@ export async function GET() {
       totalLotes: allLotes.length,
       lotesNorven: allLotes.filter((l) => l.certificadoNorven).length,
       ingresosPagadosUsd,
+      totalVisitas: recentVisits.length,
+      ipsUnicas: new Set(recentVisits.map((v) => v.ipAddress)).size,
     },
   });
 }

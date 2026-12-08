@@ -2,7 +2,7 @@
 
 import React, { useRef, useState, useEffect } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Download, ExternalLink, X, Copy, Sparkles, Layers, Lock, ShieldCheck } from 'lucide-react';
+import { Download, ExternalLink, X, Copy, Sparkles, Layers, Lock, ShieldCheck, Nfc, FileJson } from 'lucide-react';
 import { useToast } from '@/components/ui/ToastProvider';
 
 type QrDesignMode = 'dark-label' | 'light-label' | 'transparent';
@@ -29,8 +29,11 @@ export function QrCodeModal({
     signature: string;
     shortFingerprint: string;
     algorithm: string;
+    pqcPublicKeyFingerprint?: string;
+    mlDsaSignaturePreview?: string;
   } | null>(null);
   const [signing, setSigning] = useState(false);
+  const [nfcWriting, setNfcWriting] = useState(false);
 
   useEffect(() => {
     if (!open || !codigoQr) return;
@@ -43,7 +46,9 @@ export function QrCodeModal({
           setCryptoProof({
             signature: data.signature,
             shortFingerprint: data.shortFingerprint,
-            algorithm: data.algorithm || 'HMAC-SHA256 + SHA-256',
+            algorithm: data.algorithm || 'ML-DSA-87 (FIPS 204) + SHA3-512',
+            pqcPublicKeyFingerprint: data.pqcPublicKeyFingerprint,
+            mlDsaSignaturePreview: data.mlDsaSignaturePreview,
           });
         }
       })
@@ -66,6 +71,38 @@ export function QrCodeModal({
     ? `/p/${encodeURIComponent(codigoQr)}?sig=${cryptoProof.signature}`
     : `/p/${encodeURIComponent(codigoQr)}`;
   const passportUrl = `${baseUrl}${signedPath}`;
+  const nfcNdefUrl = cryptoProof ? `${passportUrl}&channel=nfc` : `${passportUrl}?channel=nfc`;
+  const nfcPayloadBytes = new TextEncoder().encode(nfcNdefUrl).length;
+
+  const handleCopyNfcUri = async () => {
+    try {
+      await navigator.clipboard.writeText(nfcNdefUrl);
+      showToast('URI NDEF para chip NFC copiada al portapapeles', 'success');
+    } catch {
+      showToast('No se pudo copiar automáticamente', 'warning');
+    }
+  };
+
+  const handleWriteNfcTag = async () => {
+    const win = window as unknown as {
+      NDEFReader?: new () => { write: (msg: { records: Array<{ recordType: string; data: string }> }) => Promise<void> };
+    };
+    if (!win.NDEFReader) {
+      await handleCopyNfcUri();
+      showToast('Web NFC requiere Chrome en Android; se copió la URI NDEF para grabarla con NFC Tools.', 'warning');
+      return;
+    }
+    setNfcWriting(true);
+    try {
+      const ndef = new win.NDEFReader();
+      await ndef.write({ records: [{ recordType: 'url', data: nfcNdefUrl }] });
+      showToast('Etiqueta NFC grabada con firma post-cuántica AgroPasaporte VE.', 'success');
+    } catch {
+      showToast('No se detectó chip NFC o se canceló la escritura.', 'error');
+    } finally {
+      setNfcWriting(false);
+    }
+  };
 
   const handleCopyLink = async () => {
     try {
@@ -178,10 +215,10 @@ export function QrCodeModal({
         ctx.fillText('CALIDAD INTERNACIONAL • CALIDAD AGROPASAPORTE-VE', 600, 1380);
 
         ctx.fillStyle = isDark ? '#78716c' : '#78716c';
-        ctx.font = 'bold 20px monospace';
+        ctx.font = 'bold 19px monospace';
         ctx.fillText(
           cryptoProof
-            ? `FIRMA HMAC-SHA256: ${cryptoProof.signature.toUpperCase()} • ANTI-FALSIFICACIÓN`
+            ? `PQC ML-DSA-87: ${cryptoProof.signature.toUpperCase()} • ANTI-FALSIFICACIÓN`
             : passportUrl,
           600,
           1445
@@ -322,25 +359,57 @@ export function QrCodeModal({
           )}
         </div>
 
-        {/* Bloque de Seguridad Criptográfica */}
-        <div className="rounded-2xl p-3 bg-emerald-500/10 border border-emerald-500/30 text-left space-y-1">
-          <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-emerald-300">
+        {/* Bloque de Seguridad Criptográfica Post-Cuántica */}
+        <div className="rounded-2xl p-3 bg-violet-500/10 border border-violet-500/30 text-left space-y-1">
+          <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-violet-200">
             <span className="inline-flex items-center gap-1.5">
-              <Lock className="w-3.5 h-3.5" />
+              <Lock className="w-3.5 h-3.5 text-violet-400" />
               {signing
-                ? 'Generando firma criptográfica...'
+                ? 'Firmando con ML-DSA-87 + SHA3-512...'
                 : cryptoProof
-                  ? `QR Firmado • ${cryptoProof.algorithm}`
-                  : 'Protección Criptográfica Activa'}
+                  ? `QR Post-Cuántico • ${cryptoProof.algorithm}`
+                  : 'Protección Post-Cuántica Activa'}
             </span>
-            <ShieldCheck className="w-4 h-4 shrink-0" />
+            <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
           </div>
           {cryptoProof && (
             <div className="text-[10px] font-mono text-stone-300 space-y-0.5 break-all">
-              <p>SHA-256: {cryptoProof.shortFingerprint}</p>
-              <p>MAC SIG: {cryptoProof.signature}</p>
+              <p>SHA3-512: {cryptoProof.shortFingerprint}</p>
+              <p>PQC TOKEN: {cryptoProof.signature}</p>
+              {cryptoProof.pqcPublicKeyFingerprint && (
+                <p>ML-DSA-87 KEY: {cryptoProof.pqcPublicKeyFingerprint}</p>
+              )}
             </div>
           )}
+        </div>
+
+        {/* Etiqueta NFC NDEF + Credencial Verificable W3C */}
+        <div className="rounded-2xl p-3 bg-cyan-500/10 border border-cyan-500/30 text-left space-y-2">
+          <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-cyan-200">
+            <span className="inline-flex items-center gap-1.5">
+              <Nfc className="w-3.5 h-3.5 text-cyan-400" />
+              Etiqueta NFC (NTAG213/424) &amp; Credencial W3C
+            </span>
+            <span className="text-[10px] font-mono text-cyan-300">{nfcPayloadBytes} bytes NDEF</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={handleWriteNfcTag}
+              disabled={nfcWriting}
+              className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-100 font-bold text-[11px] transition"
+            >
+              <Nfc className="w-3.5 h-3.5" />
+              {nfcWriting ? 'Acerca etiqueta NFC...' : 'Grabar / Copiar NFC'}
+            </button>
+            <a
+              href={`/api/passport/${encodeURIComponent(codigoQr)}/vc?download=1`}
+              className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-stone-950 hover:bg-stone-800 border border-violet-400/35 text-violet-200 font-bold text-[11px] transition"
+            >
+              <FileJson className="w-3.5 h-3.5" />
+              Credencial W3C (.json)
+            </a>
+          </div>
         </div>
 
         <p className="text-center text-[11px] text-stone-400 break-all px-2">{passportUrl}</p>

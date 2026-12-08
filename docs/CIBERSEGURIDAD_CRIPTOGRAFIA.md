@@ -1,16 +1,19 @@
-# Ciberseguridad y Criptografía Aplicada — AgroPasaporte VE
+# Ciberseguridad y Criptografía Post-Cuántica Aplicada — AgroPasaporte VE
 
-## Por qué nuestros códigos QR son infalsificables
-A diferencia de un código QR convencional (que solo apunta a una URL simple fácil de clonar o alterar), cada pasaporte emitido por **AgroPasaporte VE** incorpora verificación criptográfica de extremo a extremo:
+## Arquitectura Criptográfica Híbrida Post-Cuántica (NIST FIPS 204 / 203 / 202)
+A diferencia de un código QR convencional (que solo apunta a una URL simple fácil de clonar) o de esquemas clásicos vulnerables a futuros computadores cuánticos (algoritmo de Shor sobre RSA/ECDSA y reducción de entropía de Grover), **AgroPasaporte VE** implementa un esquema **híbrido post-cuántico** con `@noble/post-quantum`:
 
-1. **Huella Digital de Integridad (SHA-256):**
-   - Al emitir o consultar un lote, el servidor calcula un hash **SHA-256** determinístico sobre los datos críticos del origen y beneficio (`codigoQr`, `empresaId`, `RIF`, `rubro`, `variedad`, `fechaCosecha`, `pesoKg`, `humedadFinal`, `notasCata`).
-   - Si cualquier dato es alterado sin autorización, la huella SHA-256 cambia de inmediato.
-2. **Firma Digital Institucional (HMAC-SHA256):**
-   - El endpoint autenticado `/api/qr/sign` firma la huella SHA-256 con la clave secreta del servidor (`PASSPORT_SIGNING_SECRET` / `AUTH_SECRET`) generando un token criptográfico `sig` que se incrusta directamente en el código QR (`/p/CODIGO?sig=...`).
-3. **Validación en Tiempo Constante (`crypto.timingSafeEqual`):**
-   - Al escanear el QR físico del empaque, el servidor recalcula el HMAC-SHA256 y compara la firma mediante `timingSafeEqual` (protección contra ataques de temporización).
-   - **Resultado en pantalla:**
-     - **VERIFICADO (`HMAC-SHA256`):** Sello verde de autenticidad criptográfica y huella SHA-256 visible.
-     - **ALTERADO / FALSIFICADO:** Alerta roja de seguridad indicando firma inválida o manipulada.
-     - **CONSULTA DIRECTA (sin QR físico):** Muestra la trazabilidad pública y solicita escanear el QR firmado del empaque para validar la firma criptográfica.
+1. **Huella Digital Resistente a Grover (`SHA3-512` — NIST FIPS 202):**
+   - Al emitir o consultar un lote, el servidor calcula un hash **SHA3-512** (512 bits / 256 bits efectivos frente al algoritmo de Grover) sobre los datos canónicos del origen y beneficio (`codigoQr`, `empresaId`, `RIF`, `rubro`, `variedad`, `fechaCosecha`, `pesoKg`, `humedadFinal`, `notasCata`).
+   - Cada lectura de sensor IoT (`iot_lecturas`) y cada Declaración EUDR (`DDS`) también se sella individualmente con **SHA3-512**.
+2. **Token Compacto QR / NFC (`pq1.<HMAC-SHA3-512>`):**
+   - El endpoint `/api/qr/sign` emite un token compacto `pq1.<32hex>` derivado con **HMAC-SHA3-512** (128 bits cuánticos post-Grover) vinculado a la huella de la llave pública institucional `ML-DSA-87`, lo que permite imprimir códigos QR densamente legibles y grabar etiquetas **NFC NTAG213** (144 bytes).
+   - Se mantiene retrocompatibilidad con códigos QR impresos previamente con `HMAC-SHA256`.
+3. **Firma Digital Asimétrica Post-Cuántica (`ML-DSA-87` — NIST FIPS 204, Nivel 5):**
+   - Basada en criptografía sobre retículos (*Module-Lattice-Based Digital Signature Algorithm*, antiguo CRYSTALS-Dilithium Nivel 5 — 256 bits de seguridad post-cuántica, aprobada más allá de 2030).
+   - Firma el resumen `SHA3-512` con separación de contexto FIPS 204 (`agropasaporte-ve-pqc-v2`) generando firmas verificables de **4,627 bytes** contra la llave pública institucional (**2,592 bytes**) publicada en `/api/pqc/public-key`.
+   - Respalda las **Credenciales Verificables W3C (`DataIntegrityProof` / `mldsa87-sha3-512-2026`)** en `/api/passport/[codigoQr]/vc` y las **Declaraciones EUDR** en `/api/eudr/dds`.
+4. **Encapsulación de Claves Post-Cuántica (`ML-KEM-1024` — NIST FIPS 203, Nivel 5):**
+   - Expuesta en `/api/pqc/public-key` (`1,568 bytes` de llave pública, secreto compartido de 256 bits) para intercambio seguro de canales B2B/IoT resistente a ataques *Harvest Now, Decrypt Later*.
+5. **Validación en Tiempo Constante (`crypto.timingSafeEqual`):**
+   - Al escanear el QR o etiqueta NFC del empaque, el servidor recalcula el token `HMAC-SHA3-512`, compara con `timingSafeEqual` y verifica la firma asimétrica `ML-DSA-87`.

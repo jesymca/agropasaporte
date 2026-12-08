@@ -44,6 +44,10 @@ export const empresas = sqliteTable('empresas', {
   youtube: text('youtube'),
   verificadaPorAdmin: integer('verificada_por_admin', { mode: 'boolean' }).default(false).notNull(),
   selloNorven: integer('sello_norven', { mode: 'boolean' }).default(false).notNull(),
+  areaHectareas: real('area_hectareas').default(4.5).notNull(),
+  eudrGeoJson: text('eudr_geojson'),
+  eudrEstado: text('eudr_estado').default('VERIFICADO_DEFORESTACION_CERO').notNull(),
+  eudrFechaCorte: text('eudr_fecha_corte').default('2020-12-31').notNull(),
   createdAt: integer('created_at', { mode: 'timestamp' }).$defaultFn(() => new Date()),
 });
 
@@ -120,5 +124,45 @@ export const emisionesPasaporte = sqliteTable('emisiones_pasaporte', {
   referenciaPago: text('referencia_pago'),
   certificadoInternacional: integer('certificado_internacional', { mode: 'boolean' }).default(false).notNull(),
   observaciones: text('observaciones'),
+  createdAt: integer('created_at', { mode: 'timestamp' }).$defaultFn(() => new Date()),
+});
+
+export const iotLecturas = sqliteTable('iot_lecturas', {
+  id: text('id').primaryKey(),
+  loteId: text('lote_id').notNull().references(() => lotes.id, { onDelete: 'cascade' }),
+  deviceId: text('device_id').notNull(),
+  protocolo: text('protocolo').default('LORAWAN').notNull(),
+  etapa: text('etapa', { enum: ['FERMENTACION', 'SECADO', 'ALMACENAMIENTO'] })
+    .default('FERMENTACION')
+    .notNull(),
+  temperaturaC: real('temperatura_c').notNull(),
+  humedadRelativaPct: real('humedad_relativa_pct'),
+  humedadGranoPct: real('humedad_grano_pct'),
+  ph: real('ph'),
+  bateriaPct: real('bateria_pct'),
+  sha3Hash: text('sha3_hash').notNull(),
+  recordedAt: integer('recorded_at', { mode: 'timestamp' }).$defaultFn(() => new Date()),
+});
+
+export const bitacoraVisitas = sqliteTable('bitacora_visitas', {
+  id: text('id').primaryKey(),
+  ipAddress: text('ip_address').notNull(),
+  ipSource: text('ip_source').notNull(),
+  ruta: text('ruta').notNull(),
+  metodo: text('metodo').default('GET').notNull(),
+  canal: text('canal').default('WEB').notNull(),
+  codigoLote: text('codigo_lote'),
+  pais: text('pais'),
+  region: text('region'),
+  ciudad: text('ciudad'),
+  referer: text('referer'),
+  userAgent: text('user_agent'),
+  dispositivo: text('dispositivo'),
+  navegador: text('navegador'),
+  sistemaOperativo: text('sistema_operativo'),
+  usuarioId: text('usuario_id'),
+  usuarioEmail: text('usuario_email'),
+  usuarioRol: text('usuario_rol'),
+  sha3Hash: text('sha3_hash').notNull(),
   createdAt: integer('created_at', { mode: 'timestamp' }).$defaultFn(() => new Date()),
 });

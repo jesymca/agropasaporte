@@ -4,6 +4,7 @@ import { db } from '@/db';
 import { ensureDatabaseReady } from '@/db/bootstrap';
 import { empresas } from '@/db/schema';
 import { eq, and } from 'drizzle-orm';
+import { resolveEmpresaEudrInput } from '@/lib/eudr';
 
 export async function POST(request: Request) {
   const session = await auth();
@@ -23,6 +24,7 @@ export async function POST(request: Request) {
   }
 
   const id = crypto.randomUUID();
+  const eudr = resolveEmpresaEudrInput(body);
   await db.insert(empresas).values({
     id,
     userId,
@@ -46,6 +48,10 @@ export async function POST(request: Request) {
     youtube: body.youtube || null,
     verificadaPorAdmin: false,
     selloNorven: false,
+    areaHectareas: eudr.areaHectareas,
+    eudrEstado: eudr.eudrEstado,
+    eudrGeoJson: eudr.eudrGeoJson,
+    eudrFechaCorte: '2020-12-31',
   });
 
   const created = await db.query.empresas.findFirst({ where: eq(empresas.id, id) });
@@ -72,6 +78,7 @@ export async function PUT(request: Request) {
       ? eq(empresas.id, body.id)
       : and(eq(empresas.id, body.id), eq(empresas.userId, userId));
 
+  const eudr = resolveEmpresaEudrInput(body);
   await db
     .update(empresas)
     .set({
@@ -93,6 +100,9 @@ export async function PUT(request: Request) {
       tiktok: body.tiktok ?? null,
       linkedin: body.linkedin ?? null,
       youtube: body.youtube ?? null,
+      areaHectareas: eudr.areaHectareas,
+      eudrEstado: eudr.eudrEstado,
+      eudrGeoJson: eudr.eudrGeoJson,
     })
     .where(condition);
 

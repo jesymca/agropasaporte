@@ -15,6 +15,8 @@ import {
   Loader2,
   Save,
   X,
+  Cpu,
+  TreePine,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/ToastProvider';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -22,6 +24,7 @@ import { LogoUploader } from '@/components/LogoUploader';
 import { QrCodeModal } from '@/components/QrCodeModal';
 import { LoteOrigenesSelector, type OrigenRow } from '@/components/LoteOrigenesSelector';
 import { GpsMapPickerField } from '@/components/GpsMapPickerField';
+import { IotConnectModal } from '@/components/IotConnectModal';
 
 interface UserProfile {
   id: string;
@@ -60,6 +63,8 @@ interface Empresa {
   youtube: string | null;
   verificadaPorAdmin: boolean;
   selloNorven: boolean;
+  areaHectareas?: number;
+  eudrEstado?: string;
 }
 
 interface Lote {
@@ -122,6 +127,11 @@ export function ProducerDashboardClient({ initialTab = 'lotes' }: { initialTab?:
     open: false,
     codigoQr: '',
   });
+  const [iotModal, setIotModal] = useState<{
+    open: boolean;
+    loteId: string;
+    codigoQr: string;
+  }>({ open: false, loteId: '', codigoQr: '' });
   const [confirmDelete, setConfirmDelete] = useState<{
     open: boolean;
     type: 'lote' | 'empresa';
@@ -165,6 +175,8 @@ export function ProducerDashboardClient({ initialTab = 'lotes' }: { initialTab?:
     tiktok: '',
     linkedin: '',
     youtube: '',
+    areaHectareas: 4.5,
+    eudrEstado: 'VERIFICADO_DEFORESTACION_CERO',
   });
 
   // Modal/Form Lote
@@ -273,6 +285,8 @@ export function ProducerDashboardClient({ initialTab = 'lotes' }: { initialTab?:
       tiktok: perfilForm.tiktok || '',
       linkedin: perfilForm.linkedin || '',
       youtube: perfilForm.youtube || '',
+      areaHectareas: 4.5,
+      eudrEstado: 'VERIFICADO_DEFORESTACION_CERO',
     });
     setEmpresaModalOpen(true);
   };
@@ -298,6 +312,8 @@ export function ProducerDashboardClient({ initialTab = 'lotes' }: { initialTab?:
       tiktok: emp.tiktok || '',
       linkedin: emp.linkedin || '',
       youtube: emp.youtube || '',
+      areaHectareas: emp.areaHectareas ?? 4.5,
+      eudrEstado: emp.eudrEstado || 'VERIFICADO_DEFORESTACION_CERO',
     });
     setEmpresaModalOpen(true);
   };
@@ -646,6 +662,20 @@ export function ProducerDashboardClient({ initialTab = 'lotes' }: { initialTab?:
                     </a>
                     <button
                       type="button"
+                      onClick={() =>
+                        setIotModal({
+                          open: true,
+                          loteId: lote.id,
+                          codigoQr: lote.codigoQr,
+                        })
+                      }
+                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 font-semibold text-xs transition"
+                    >
+                      <Cpu className="w-3.5 h-3.5" />
+                      Sensores IoT
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => openEditLote(lote)}
                       className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 text-xs transition"
                     >
@@ -706,6 +736,9 @@ export function ProducerDashboardClient({ initialTab = 'lotes' }: { initialTab?:
                         CALIDAD AGROPASAPORTE-VE
                       </span>
                     )}
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                      <TreePine className="w-3 h-3" /> EUDR {emp.areaHectareas ?? 4.5} ha
+                    </span>
                   </div>
                   <h3 className="text-base font-bold text-white truncate">{emp.nombreComercial}</h3>
                   <p className="text-xs text-amber-400 truncate">{emp.nombreFinca}</p>
@@ -952,6 +985,27 @@ export function ProducerDashboardClient({ initialTab = 'lotes' }: { initialTab?:
                   value={empresaForm.tiktok}
                   onChange={(v) => setEmpresaForm({ ...empresaForm, tiktok: v })}
                 />
+                <InputField
+                  label="Área de Parcela EUDR (Hectáreas)"
+                  type="number"
+                  step="0.1"
+                  value={String(empresaForm.areaHectareas)}
+                  onChange={(v) => setEmpresaForm({ ...empresaForm, areaHectareas: Number(v) || 0 })}
+                />
+                <div>
+                  <label className="block text-xs font-semibold text-stone-300 mb-1.5">
+                    Estado EUDR (UE 2023/1115)
+                  </label>
+                  <select
+                    value={empresaForm.eudrEstado}
+                    onChange={(e) => setEmpresaForm({ ...empresaForm, eudrEstado: e.target.value })}
+                    className="w-full rounded-xl bg-stone-950 border border-stone-700 px-3.5 py-2.5 text-sm text-white"
+                  >
+                    <option value="VERIFICADO_DEFORESTACION_CERO">Verificado Deforestación Cero</option>
+                    <option value="EN_REVISION_SATELITAL">En Revisión Satelital</option>
+                    <option value="PENDIENTE_POLIGONO">Pendiente Polígono GPS</option>
+                  </select>
+                </div>
               </div>
 
               <div>
@@ -1154,6 +1208,13 @@ export function ProducerDashboardClient({ initialTab = 'lotes' }: { initialTab?:
         nombreComercial={qrModal.nombre}
         rubro={qrModal.rubro}
         onClose={() => setQrModal({ open: false, codigoQr: '' })}
+      />
+
+      <IotConnectModal
+        open={iotModal.open}
+        loteId={iotModal.loteId}
+        codigoQr={iotModal.codigoQr}
+        onClose={() => setIotModal({ open: false, loteId: '', codigoQr: '' })}
       />
 
       <ConfirmDialog

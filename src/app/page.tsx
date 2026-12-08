@@ -1,5 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
+import { headers } from 'next/headers';
+import { after } from 'next/server';
 import { Navbar } from '@/components/Navbar';
 import { InstitutionalFooter } from '@/components/InstitutionalFooter';
 import { PassportSearchBox } from '@/components/PassportSearchBox';
@@ -7,6 +9,7 @@ import { AppleBotanicalShowcase } from '@/components/AppleBotanicalShowcase';
 import { MazorcaCacaoSVG, GranoCafeSVG } from '@/components/BotanicalVectors';
 import { VenezuelanFlagBadge, VenezuelanTricolorDivider } from '@/components/VenezuelanIdentity';
 import { computePassportProof } from '@/lib/crypto-passport';
+import { recordVisit } from '@/lib/visit-logger';
 import { db } from '@/db';
 import { ensureDatabaseReady } from '@/db/bootstrap';
 import { lotes, empresas } from '@/db/schema';
@@ -26,6 +29,14 @@ export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
   await ensureDatabaseReady();
+  const hdrsSnapshot = new Headers(await headers());
+  after(async () => {
+    try {
+      await recordVisit({ headers: hdrsSnapshot, ruta: '/', canal: 'WEB' });
+    } catch {
+      // No interrumpir renderizado
+    }
+  });
 
   const recientes = await db
     .select({
@@ -123,6 +134,13 @@ export default async function HomePage() {
               <Sparkles className="w-4 h-4" />
               Explorar Anatomía Botánica
             </a>
+            <Link
+              href="/tecnologia"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-violet-950/60 hover:bg-violet-900/60 border border-violet-400/40 text-violet-200 font-semibold text-sm transition"
+            >
+              <ShieldCheck className="w-4 h-4 text-violet-300" />
+              PQC • IoT • EUDR • W3C
+            </Link>
           </div>
         </section>
 
@@ -139,10 +157,10 @@ export default async function HomePage() {
               <div className="w-11 h-11 rounded-2xl bg-amber-500/15 text-amber-400 flex items-center justify-center">
                 <QrCode className="w-6 h-6" />
               </div>
-              <h2 className="text-lg font-bold text-white">Pasaporte QR con Firma HMAC-SHA256</h2>
+              <h2 className="text-lg font-bold text-white">Pasaporte Post-Cuántico (ML-DSA-87) &amp; NFC</h2>
               <p className="text-sm text-stone-400 leading-relaxed">
-                Cada código QR integra una <strong>huella digital SHA-256</strong> y firma criptográfica{' '}
-                <strong>HMAC-SHA256</strong> anti-falsificación que valida la integridad del lote en tiempo real.
+                Cada pasaporte QR/NFC integra huella <strong>SHA3-512</strong>, firma{' '}
+                <strong>NIST FIPS 204 ML-DSA-87</strong> y <strong>Credenciales Verificables W3C</strong> resistentes a computación cuántica.
               </p>
             </div>
 
@@ -150,10 +168,9 @@ export default async function HomePage() {
               <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
                 <Award className="w-6 h-6" />
               </div>
-              <h2 className="text-lg font-bold text-white">Estándar Internacional AGROPASAPORTE-VE</h2>
+              <h2 className="text-lg font-bold text-white">IoT Fermentación &amp; Cumplimiento EUDR</h2>
               <p className="text-sm text-stone-400 leading-relaxed">
-                Arquitectura preparada para certificación institucional, planes de monetización autosustentable
-                y validación oficial de calidad exportable venezolana.
+                Telemetría de sensores <strong>LoRaWAN / ESP32</strong> sellada con SHA3-512, polígonos satelitales <strong>EUDR (UE 2023/1115)</strong> y certificación <strong>AGROPASAPORTE-VE</strong>.
               </p>
             </div>
 
@@ -188,17 +205,20 @@ export default async function HomePage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {recientes.map(({ lote, empresa }) => {
-              const proof = computePassportProof({
-                codigoQr: lote.codigoQr,
-                empresaId: empresa.id,
-                rif: empresa.rif,
-                rubro: lote.rubro,
-                variedad: lote.variedad,
-                fechaCosecha: lote.fechaCosecha,
-                pesoKg: lote.pesoKg,
-                humedadFinal: lote.humedadFinal,
-                notasCata: lote.notasCata,
-              });
+              const proof = computePassportProof(
+                {
+                  codigoQr: lote.codigoQr,
+                  empresaId: empresa.id,
+                  rif: empresa.rif,
+                  rubro: lote.rubro,
+                  variedad: lote.variedad,
+                  fechaCosecha: lote.fechaCosecha,
+                  pesoKg: lote.pesoKg,
+                  humedadFinal: lote.humedadFinal,
+                  notasCata: lote.notasCata,
+                },
+                { includeAsymmetric: false }
+              );
               return (
               <Link
                 key={lote.id}

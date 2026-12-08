@@ -1,7 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { auth, signOut } from '@/auth';
-import { ShieldCheck, LayoutDashboard, LogIn, LogOut, QrCode } from 'lucide-react';
+import { ShieldCheck, LayoutDashboard, LogIn, LogOut, QrCode, Cpu } from 'lucide-react';
 
 export async function Navbar() {
   const session = await auth();
@@ -25,6 +25,13 @@ export async function Navbar() {
         </Link>
 
         <nav className="flex items-center gap-2 sm:gap-3 flex-wrap justify-end">
+          <Link
+            href="/tecnologia"
+            className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-violet-300 hover:text-violet-200 hover:bg-violet-500/15 transition"
+          >
+            <Cpu className="w-3.5 h-3.5" />
+            PQC • IoT • EUDR
+          </Link>
           <Link
             href="/p/VE-CACAO-2026-001"
             className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-stone-300 hover:text-amber-300 hover:bg-stone-800/70 transition"

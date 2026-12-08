@@ -17,9 +17,11 @@ const LeafletMapCore = dynamic(() => import('./LeafletMapCore'), {
 export function GpsReadOnlyMap({
   coordenadasGps,
   nombreFinca,
+  polygonLatLng,
 }: {
   coordenadasGps?: string | null;
   nombreFinca: string;
+  polygonLatLng?: [number, number][];
 }) {
   const parsed = parseGpsCoordinates(coordenadasGps);
   if (!parsed) return null;
@@ -46,6 +48,7 @@ export function GpsReadOnlyMap({
       <LeafletMapCore
         lat={parsed.lat}
         lng={parsed.lng}
+        polygonLatLng={polygonLatLng}
         interactive={false}
         heightClass="h-44"
         label={nombreFinca}

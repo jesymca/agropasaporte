@@ -41,24 +41,36 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Sin permisos para firmar este lote.' }, { status: 403 });
   }
 
-  const proof = computePassportProof({
-    codigoQr: lote.codigoQr,
-    empresaId: empresa.id,
-    rif: empresa.rif,
-    rubro: lote.rubro,
-    variedad: lote.variedad,
-    fechaCosecha: lote.fechaCosecha,
-    pesoKg: lote.pesoKg,
-    humedadFinal: lote.humedadFinal,
-    notasCata: lote.notasCata,
-  });
+  const proof = computePassportProof(
+    {
+      codigoQr: lote.codigoQr,
+      empresaId: empresa.id,
+      rif: empresa.rif,
+      rubro: lote.rubro,
+      variedad: lote.variedad,
+      fechaCosecha: lote.fechaCosecha,
+      pesoKg: lote.pesoKg,
+      humedadFinal: lote.humedadFinal,
+      notasCata: lote.notasCata,
+    },
+    { includeAsymmetric: true }
+  );
+
+  const signedPath = `/p/${encodeURIComponent(lote.codigoQr)}?sig=${proof.signature}`;
 
   return NextResponse.json({
     codigoQr: lote.codigoQr,
     algorithm: proof.algorithm,
+    nistLevel: proof.nistLevel,
+    hashSha3_512: proof.hashSha3_512,
     hashSha256: proof.hashSha256,
     shortFingerprint: proof.shortFingerprint,
     signature: proof.signature,
-    signedPath: `/p/${encodeURIComponent(lote.codigoQr)}?sig=${proof.signature}`,
+    pqcPublicKeyFingerprint: proof.pqcPublicKeyFingerprint,
+    mlDsaSignaturePreview: proof.mlDsaSignaturePreview,
+    mlDsaVerified: proof.mlDsaVerified,
+    signedPath,
+    nfcPath: `${signedPath}&channel=nfc`,
+    vcPath: `/api/passport/${encodeURIComponent(lote.codigoQr)}/vc`,
   });
 }
