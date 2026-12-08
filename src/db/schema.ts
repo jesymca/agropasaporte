@@ -85,6 +85,7 @@ export const loteOrigenes = sqliteTable('lote_origenes', {
 export const configuracionSistema = sqliteTable('configuracion_sistema', {
   id: text('id').primaryKey(),
   monetizacionActiva: integer('monetizacion_activa', { mode: 'boolean' }).default(false).notNull(),
+  modoProduccion: integer('modo_produccion', { mode: 'boolean' }).default(false).notNull(),
   modoCobro: text('modo_cobro', { enum: ['POR_LOTE', 'SUSCRIPCION', 'HIBRIDO'] }).default('POR_LOTE').notNull(),
   precioBasePasaporteUsd: real('precio_base_pasaporte_usd').default(5.0).notNull(),
   precioSelloNorvenUsd: real('precio_sello_norven_usd').default(25.0).notNull(),
@@ -163,6 +164,26 @@ export const bitacoraVisitas = sqliteTable('bitacora_visitas', {
   usuarioId: text('usuario_id'),
   usuarioEmail: text('usuario_email'),
   usuarioRol: text('usuario_rol'),
+  sha3Hash: text('sha3_hash').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp' }).$defaultFn(() => new Date()),
+});
+
+export const securityAuditLogs = sqliteTable('security_audit_logs', {
+  id: text('id').primaryKey(),
+  evento: text('evento').notNull(),
+  categoria: text('categoria').notNull(),
+  severidad: text('severidad', { enum: ['INFO', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] })
+    .default('INFO')
+    .notNull(),
+  resultado: text('resultado', { enum: ['VERIFICADO', 'BLOQUEADO', 'MITIGADO', 'DETECTADO'] })
+    .default('DETECTADO')
+    .notNull(),
+  origen: text('origen').default('SIMULADOR_SOC').notNull(),
+  ipAddress: text('ip_address').notNull(),
+  endpoint: text('endpoint').notNull(),
+  codigoLote: text('codigo_lote'),
+  payloadEnviado: text('payload_enviado').notNull(),
+  detalleDefensa: text('detalle_defensa').notNull(),
   sha3Hash: text('sha3_hash').notNull(),
   createdAt: integer('created_at', { mode: 'timestamp' }).$defaultFn(() => new Date()),
 });

@@ -22,6 +22,7 @@ Resumen compacto de módulos para referencia rápida (ahorro de tokens).
 7. `emisionesPasaporte`: `id`, `loteId`, `empresaId`, `planId`, `montoUsd`, `estadoPago` (`EXONERADO` | `PENDIENTE` | `PAGADO` | `ANULADO`), `metodoPago`, `referenciaPago`, `certificadoInternacional`, `createdAt`.
 8. `iotLecturas`: `id`, `loteId`, `deviceId`, `protocolo`, `etapa` (`FERMENTACION` | `SECADO` | `ALMACENAMIENTO`), `temperaturaC`, `humedadRelativaPct`, `humedadGranoPct`, `ph`, `bateriaPct`, `sha3Hash`, `recordedAt`.
 9. `bitacoraVisitas`: `id`, `ipAddress`, `ipSource`, `ruta`, `metodo`, `canal` (`WEB` | `QR` | `NFC` | `LOGIN`), `codigoLote`, `pais`, `region`, `ciudad`, `referer`, `userAgent`, `dispositivo`, `navegador`, `sistemaOperativo`, `usuarioId`, `usuarioEmail`, `usuarioRol`, `sha3Hash`, `createdAt`.
+10. `securityAuditLogs`: `id`, `evento`, `categoria`, `severidad` (`INFO` | `LOW` | `MEDIUM` | `HIGH` | `CRITICAL`), `resultado` (`VERIFICADO` | `BLOQUEADO` | `MITIGADO` | `DETECTADO`), `origen`, `ipAddress`, `endpoint`, `codigoLote`, `payloadEnviado`, `detalleDefensa`, `sha3Hash`, `createdAt`.
 
 ## Rutas Principales
 - `/` (`src/app/page.tsx`): Landing inmersiva + buscador de pasaportes por código QR + footer institucional.

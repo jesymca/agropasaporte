@@ -21,6 +21,7 @@ import {
   Cpu,
   TreePine,
   Globe2,
+  ShieldAlert,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/ToastProvider';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -30,8 +31,10 @@ import { LoteOrigenesSelector, type OrigenRow } from '@/components/LoteOrigenesS
 import { GpsMapPickerField } from '@/components/GpsMapPickerField';
 import { IotConnectModal } from '@/components/IotConnectModal';
 import { AdminBitacoraTab } from '@/components/AdminBitacoraTab';
+import { AdminSecuritySocTab } from '@/components/AdminSecuritySocTab';
+import { ProductionSwitchBanner } from '@/components/ProductionSwitchBanner';
 
-type AdminTab = 'empresas' | 'lotes' | 'usuarios' | 'monetizacion' | 'emisiones' | 'bitacora';
+type AdminTab = 'empresas' | 'lotes' | 'usuarios' | 'monetizacion' | 'emisiones' | 'bitacora' | 'cibersoc';
 
 interface AdminUser {
   id: string;
@@ -555,6 +558,9 @@ export function AdminDashboardClient() {
         </div>
       </div>
 
+      {/* Switch de Entorno: Modo Demo <-> Modo Producción */}
+      <ProductionSwitchBanner onChanged={() => loadAll(true)} />
+
       {/* KPIs */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <KpiCard label="Usuarios" value={String(kpis.totalUsers)} />
@@ -579,6 +585,7 @@ export function AdminDashboardClient() {
             { id: 'monetizacion', label: 'Monetización & Calidad', icon: Coins },
             { id: 'emisiones', label: `Emisiones (${emisiones.length})`, icon: Receipt },
             { id: 'bitacora', label: `Bitácora IP (${kpis.totalVisitas})`, icon: Globe2 },
+            { id: 'cibersoc', label: 'CiberSOC & API', icon: ShieldAlert },
           ] as const
         ).map((item) => {
           const Icon = item.icon;
@@ -1335,6 +1342,17 @@ export function AdminDashboardClient() {
 
       {/* TAB: BITÁCORA IP */}
       {tab === 'bitacora' && <AdminBitacoraTab />}
+
+      {/* TAB: CIBERSOC & API */}
+      {tab === 'cibersoc' && (
+        <AdminSecuritySocTab
+          lotesCodes={lotes.map((l) => ({
+            codigoQr: l.codigoQr,
+            variedad: l.variedad,
+            pesoKg: l.pesoKg,
+          }))}
+        />
+      )}
 
       {/* MODAL USUARIO */}
       {userModal.open && (

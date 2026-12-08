@@ -46,7 +46,9 @@ export default async function HomePage() {
     .from(lotes)
     .innerJoin(empresas, eq(lotes.empresaId, empresas.id))
     .orderBy(desc(lotes.createdAt))
-    .limit(4);
+    .limit(8);
+
+  const heroDemoCode = recientes[0]?.lote.codigoQr || null;
 
   return (
     <div className="min-h-screen flex flex-col bg-[#120d0a] text-stone-100 relative overflow-x-clip">
@@ -120,13 +122,15 @@ export default async function HomePage() {
               Registrar Finca / Emitir Pasaporte
               <ArrowRight className="w-4 h-4" />
             </Link>
-            <Link
-              href="/p/VE-CACAO-2026-001"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-stone-900 hover:bg-stone-800 border border-stone-700 text-stone-100 font-semibold text-sm transition"
-            >
-              <QrCode className="w-4 h-4 text-amber-400" />
-              Ver Experiencia QR en Vivo
-            </Link>
+            {heroDemoCode && (
+              <Link
+                href={`/p/${encodeURIComponent(heroDemoCode)}`}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-stone-900 hover:bg-stone-800 border border-stone-700 text-stone-100 font-semibold text-sm transition"
+              >
+                <QrCode className="w-4 h-4 text-amber-400" />
+                Ver Experiencia QR en Vivo
+              </Link>
+            )}
             <a
               href="#stage-cacao"
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-stone-950/80 hover:bg-stone-900 border border-amber-500/30 text-amber-300 font-semibold text-sm transition"
@@ -203,67 +207,88 @@ export default async function HomePage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {recientes.map(({ lote, empresa }) => {
-              const proof = computePassportProof(
-                {
-                  codigoQr: lote.codigoQr,
-                  empresaId: empresa.id,
-                  rif: empresa.rif,
-                  rubro: lote.rubro,
-                  variedad: lote.variedad,
-                  fechaCosecha: lote.fechaCosecha,
-                  pesoKg: lote.pesoKg,
-                  humedadFinal: lote.humedadFinal,
-                  notasCata: lote.notasCata,
-                },
-                { includeAsymmetric: false }
-              );
-              return (
+          {recientes.length === 0 ? (
+            <div className="rounded-3xl p-8 bg-stone-900/75 border border-emerald-500/30 text-center space-y-3">
+              <Sprout className="w-10 h-10 text-emerald-400 mx-auto" />
+              <h3 className="text-lg font-bold text-white">Plataforma Activa en Modo Producción</h3>
+              <p className="text-xs sm:text-sm text-stone-300 max-w-xl mx-auto">
+                Los datos de demostración fueron depurados. Registra tu finca o empresa venezolana para emitir el primer pasaporte digital oficial.
+              </p>
               <Link
-                key={lote.id}
-                href={`/p/${encodeURIComponent(lote.codigoQr)}?sig=${proof.signature}`}
-                className="group rounded-3xl p-5 bg-stone-900/85 hover:bg-stone-900 border border-stone-800 hover:border-amber-500/50 transition flex flex-col sm:flex-row items-start sm:items-center gap-4"
+                href="/login"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-extrabold text-xs transition"
               >
-                <div className="w-16 h-16 rounded-2xl bg-white p-1.5 flex items-center justify-center shrink-0 overflow-hidden">
-                  {empresa.logoUrl ? (
-                    <img
-                      src={empresa.logoUrl}
-                      alt={empresa.nombreComercial}
-                      className="w-full h-full object-contain"
-                    />
-                  ) : (
-                    <Sprout className="w-8 h-8 text-amber-700" />
-                  )}
-                </div>
-
-                <div className="flex-1 min-w-0 space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                      {lote.rubro}
-                    </span>
-                    <span className="text-xs font-mono text-stone-400">{lote.codigoQr}</span>
-                    {(empresa.selloNorven || lote.certificadoNorven) && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                        <ShieldCheck className="w-3 h-3" />
-                        CALIDAD AGROPASAPORTE-VE
-                      </span>
+                Emitir Primer Pasaporte <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {recientes.map(({ lote, empresa }) => {
+                const proof = computePassportProof(
+                  {
+                    codigoQr: lote.codigoQr,
+                    empresaId: empresa.id,
+                    rif: empresa.rif,
+                    rubro: lote.rubro,
+                    variedad: lote.variedad,
+                    fechaCosecha: lote.fechaCosecha,
+                    pesoKg: lote.pesoKg,
+                    humedadFinal: lote.humedadFinal,
+                    notasCata: lote.notasCata,
+                  },
+                  { includeAsymmetric: false }
+                );
+                return (
+                <Link
+                  key={lote.id}
+                  href={`/p/${encodeURIComponent(lote.codigoQr)}?sig=${proof.signature}`}
+                  className="group rounded-3xl p-5 bg-stone-900/85 hover:bg-stone-900 border border-stone-800 hover:border-amber-500/50 transition flex flex-col sm:flex-row items-start sm:items-center gap-4"
+                >
+                  <div className="w-16 h-16 rounded-2xl bg-white p-1.5 flex items-center justify-center shrink-0 overflow-hidden shadow">
+                    {empresa.logoUrl ? (
+                      <img
+                        src={empresa.logoUrl}
+                        alt={empresa.nombreFinca}
+                        className="w-full h-full object-contain"
+                      />
+                    ) : (
+                      <Sprout className="w-8 h-8 text-amber-700" />
                     )}
                   </div>
-                  <h3 className="text-base font-bold text-white group-hover:text-amber-300 transition truncate">
-                    {empresa.nombreComercial} — {lote.variedad}
-                  </h3>
-                  <p className="text-xs text-stone-400 flex items-center gap-1.5 truncate">
-                    <Mountain className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    {empresa.municipio}, {empresa.estado} • {empresa.altitudMsnm} m.s.n.m.
-                  </p>
-                </div>
 
-                <ArrowRight className="w-5 h-5 text-stone-500 group-hover:text-amber-400 transition shrink-0 self-end sm:self-center" />
-              </Link>
-              );
-            })}
-          </div>
+                  <div className="flex-1 min-w-0 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                        {lote.rubro}
+                      </span>
+                      <span className="text-xs font-mono text-stone-400">{lote.codigoQr}</span>
+                      {lote.puntajeCata && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-400/20 text-amber-200 border border-amber-400/30">
+                          {lote.puntajeCata} PTS
+                        </span>
+                      )}
+                      {(empresa.selloNorven || lote.certificadoNorven) && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                          <ShieldCheck className="w-3 h-3" />
+                          CALIDAD AGROPASAPORTE-VE
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="text-base font-bold text-white group-hover:text-amber-300 transition truncate">
+                      {empresa.nombreFinca} — {lote.variedad}
+                    </h3>
+                    <p className="text-xs text-stone-400 flex items-center gap-1.5 truncate">
+                      <Mountain className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      {empresa.nombreComercial} • {empresa.municipio}, {empresa.estado} ({empresa.altitudMsnm} m.s.n.m.)
+                    </p>
+                  </div>
+
+                  <ArrowRight className="w-5 h-5 text-stone-500 group-hover:text-amber-400 transition shrink-0 self-end sm:self-center" />
+                </Link>
+                );
+              })}
+            </div>
+          )}
         </section>
       </main>
 

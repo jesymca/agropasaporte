@@ -32,6 +32,7 @@ import { GpsReadOnlyMap } from '@/components/GpsReadOnlyMap';
 import { VenezuelanFlagBadge } from '@/components/VenezuelanIdentity';
 import { verifyPassportSignature } from '@/lib/crypto-passport';
 import { recordVisit } from '@/lib/visit-logger';
+import { logSecurityAuditEvent } from '@/lib/security-audit';
 import { resolveEmpresaEudrFeature } from '@/lib/eudr';
 import { IotTelemetryChart } from '@/components/IotTelemetryChart';
 import { PassportInnovationsPanel } from '@/components/PassportInnovationsPanel';
@@ -154,6 +155,28 @@ export default async function PasaporteDigitalPage({
     },
     sig
   );
+
+  if (cryptoVerification.status === 'TAMPERED') {
+    after(async () => {
+      try {
+        await logSecurityAuditEvent({
+          headers: hdrsSnapshot,
+          evento: 'LIVE_QR_TAMPERED_SCAN',
+          categoria: 'ATAQUE_FALSIFICACION',
+          severidad: 'CRITICAL',
+          resultado: 'BLOQUEADO',
+          origen: 'VERIFICADOR_QR',
+          endpoint: `/p/${lote.codigoQr}?sig=${sig || ''}`,
+          codigoLote: lote.codigoQr,
+          payloadEnviado: { codigoQr: lote.codigoQr, sigProvided: sig || null, channel: channel || 'qr' },
+          detalleDefensa:
+            'Escaneo público con firma QR/NFC adulterada bloqueado con Alerta Roja Anti-Falsificación.',
+        });
+      } catch {
+        // No bloquear render
+      }
+    });
+  }
 
   const socialLinks = [
     { label: 'Sitio Web', value: empresa.sitioWeb, href: empresa.sitioWeb },
